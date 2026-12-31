@@ -1,0 +1,49 @@
+# One-time hot water charge with an FW100
+
+[Overview](../README.en.md) · [Deutsch](wws.md)
+
+**Experimental.** For monitoring use [read-only mode](installation.en.md). The optional control path targets an FW100 with a hot water cylinder and a Pitiny already configured for transmission. Other controllers, operating modes and bus addresses are unverified.
+
+The physical controller decides whether to heat the cylinder. A request can start the burner and pump. There is no remote cancellation through this proxy. Do not send requests if there is a fault or the installation is unknown. Stay at the controller for the first test.
+
+## Local opt-in
+
+Stop the running proxy before switching. These steps assume a foreground process running as your own user. Verify the device path. Run the first three commands once in the extracted package outside any public source directory. The key consists of 32 random binary bytes. The last command starts the proxy.
+
+```sh
+mkdir -m 700 wws-local
+(umask 077; set -C; head -c 32 /dev/urandom > wws-local/control.key)
+chmod 400 wws-local/control.key
+./heatronic-proxy -device /dev/ttyAMA0 -wws-key wws-local/control.key
+```
+
+The key must be a regular file owned by the process user with mode `0400` or `0600`. An invalid key prevents startup. Without `-wws-key` the serial device opens read-only and TCP 8089 stays closed. For systemd use a protected directory outside `/home` and `/tmp` and make the service account the file owner.
+
+Open another terminal in the same directory and check readiness with Python 3.
+
+```sh
+python3 examples/wws.py wws-local/control.key
+```
+
+`PROBE` only inspects traffic already received. `WAIT_BUS` can be normal at startup. Wait for the next device list. `READY` confirms recent traffic and the expected device bits. It does not confirm transmit capability or compatibility with your heating system.
+
+| Example option | Effect |
+| --- | --- |
+| none | `PROBE` stays passive. |
+| `--status` | `STATUS` actively queries the operating mode without requesting a charge. |
+| `--start` | Requests a real hot water charge only after you type `START`. |
+
+## Interpreting results
+
+- `AUTO` indicates automatic mode. `ACTIVE` means the function is already active.
+- `CONFIRMED` confirms the mode. The burner may remain off if the cylinder is hot enough.
+- `START_UNCONFIRMED` means the outcome is uncertain. Check the controller first, including after any disconnect. Do not implement automatic client retries.
+- For `BUSY`, `BUS_NOT_READY`, `NO_REPLY`, `UNSAFE_MODE`, `OTHER_MODE` or `BLOCKED`, check the controller or logs.
+
+The proxy checks adapter type, transmit mode, address `0x0D` and a direct reply from the FW100 (`0x10`). A start requires the expected automatic mode response. If confirmation is missing after two seconds, it checks the mode again. At most three retries are permitted, each requiring fresh evidence. The proxy does not change setpoints or schedules.
+
+## Optional network access
+
+`-listen` alone only exposes the raw data stream. With `-wws-key`, `-listen` and `-wws-client` together, port 8089 also accepts one private client IP. `STATUS` remains local. The protocol authenticates requests and replies without encrypting their contents. See the [protocol](development.md#control-protocol) and [security notes](../SECURITY.md).
+
+To disable control, wait for the request to finish and restart the proxy without `-wws-key` and `-wws-client`. This will not cancel a charge already accepted by the controller.

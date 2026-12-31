@@ -1,0 +1,22 @@
+[Unit]
+Description=Heatronic Proxy for a Pitiny serial adapter
+After=network.target
+
+[Service]
+Type=simple
+User=heatronic-proxy
+SupplementaryGroups=dialout
+ExecStart=/usr/local/bin/heatronic-proxy -device /dev/ttyAMA0
+Restart=on-failure
+RestartSec=10s
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+RestrictAddressFamilies=AF_INET AF_UNIX
+CapabilityBoundingSet=
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target

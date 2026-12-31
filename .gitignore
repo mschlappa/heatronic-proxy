@@ -1,0 +1,15 @@
+/dist/
+/build/
+/heatronic-proxy
+*.test
+*.key
+*.pem
+*.bin
+*.log
+*.env
+.env*
+*.local
+*.pcap*
+*.gz
+__pycache__/
+.DS_Store
