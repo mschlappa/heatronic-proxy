@@ -22,7 +22,9 @@ Von Norbert stammt auch [hometop_HT3](https://github.com/norberts1/hometop_HT3) 
 
 ## Erste Schritte ohne Heizung
 
-1. Nutze das [Download-Skript für Linux](docs/installation.md#download) oder den [manuellen Download](docs/installation.md#manueller-download). Das Paket enthält ein fertiges Programm. Du brauchst weder Go noch Python für den Betrieb.
+Die Demo läuft auf **Linux und macOS** (Apple Silicon und Intel). Sie sendet die Buchstaben `DEMO` an Programme auf demselben Rechner. So kannst du die Verbindung testen. Echte Heizungsdaten über die Pitiny und WW-Sofort erfordern Linux.
+
+1. Nutze das [Download-Skript](docs/installation.md#download) oder den [manuellen Download](docs/installation.md#manueller-download). Das Paket enthält ein fertiges Programm. Du brauchst weder Go noch Python für die Demo.
 2. Öffne im entpackten Ordner `heatronic-proxy` ein Terminal und starte die Demo.
 
 ```sh
@@ -39,7 +41,7 @@ Bei einem erfolgreichen Test erscheint etwa `RX OK (reader 1): 44 45 4D 4F`. Die
 
 ## Mit der Pitiny arbeiten
 
-Die [Schritt-für-Schritt-Anleitung](docs/installation.md) erklärt, wie du den seriellen Anschluss auswählst, den Empfang prüfst und den Proxy beim Hochfahren startest. Eine bereits angeschlossene und eingerichtete Pitiny wird vorausgesetzt.
+Die [Schritt-für-Schritt-Anleitung](docs/installation.md) erklärt, wie du unter Linux den seriellen Anschluss auswählst, den Empfang prüfst und den Proxy beim Hochfahren startest. Eine bereits angeschlossene und eingerichtete Pitiny wird vorausgesetzt.
 
 | Ziel | Einstieg |
 | --- | --- |
@@ -71,6 +73,6 @@ go build -trimpath -o heatronic-proxy ./cmd/heatronic-proxy
 
 ## Lizenzen und Marken
 
-Für Heatronic Proxy gilt die [MIT-Lizenz](LICENSE). Die Linux-Pakete enthalten auch die Go-Lizenz in `GO-LICENSE` und [weitere Lizenzhinweise](THIRD-PARTY-NOTICES.txt). Gib diese Dateien zusammen mit dem Programm weiter. Für Norberts verlinkte Projekte gelten deren eigene Lizenzen.
+Für Heatronic Proxy gilt die [MIT-Lizenz](LICENSE). Alle Pakete enthalten auch die Go-Lizenz in `GO-LICENSE` und [weitere Lizenzhinweise](THIRD-PARTY-NOTICES.txt). Gib diese Dateien zusammen mit dem Programm weiter. Für Norberts verlinkte Projekte gelten deren eigene Lizenzen.
 
 Heatronic Proxy ist ein unabhängiges Open-Source-Projekt ohne Verbindung zu Bosch oder Junkers. Die Produktnamen beschreiben, mit welchen Geräten der Proxy funktioniert. Alle genannten Marken gehören ihren jeweiligen Inhabern.

@@ -22,7 +22,9 @@ Norbert also developed [hometop_HT3](https://github.com/norberts1/hometop_HT3), 
 
 ## Try it without hardware
 
-1. Use the [Linux download script](docs/installation.en.md#download) or [download the package manually](docs/installation.en.md#manual-download). The archive includes a ready-to-run program. Neither Go nor Python is required to run it.
+The demo runs on **Linux and macOS** (Apple silicon and Intel). It sends the letters `DEMO` to applications on the same computer so you can test the connection. Reading from a Pitiny and controlling hot water require Linux.
+
+1. Use the [download script](docs/installation.en.md#download) or [download the package manually](docs/installation.en.md#manual-download). The archive includes a ready-to-run program. Neither Go nor Python is required for the demo.
 2. Open a terminal in the extracted `heatronic-proxy` directory and start the demo.
 
 ```sh
@@ -39,7 +41,7 @@ A successful check prints a line such as `RX OK (reader 1): 44 45 4D 4F`. The fo
 
 ## Connect a Pitiny
 
-The [installation guide](docs/installation.en.md) shows how to select the serial device, check reception and start the service at boot. It assumes an installed, configured Pitiny.
+The [installation guide](docs/installation.en.md) shows how to select the serial device on Linux, check reception and start the service at boot. It assumes an installed, configured Pitiny.
 
 | Goal | Start here |
 | --- | --- |
@@ -71,6 +73,6 @@ go build -trimpath -o heatronic-proxy ./cmd/heatronic-proxy
 
 ## Licenses and trademarks
 
-Heatronic Proxy uses the [MIT license](LICENSE). The Linux packages also include the Go license in `GO-LICENSE` and [additional license notices](THIRD-PARTY-NOTICES.txt). Keep these files with the program when redistributing it. Norbert’s linked projects have their own licenses.
+Heatronic Proxy uses the [MIT license](LICENSE). All packages include the Go license in `GO-LICENSE` and [additional license notices](THIRD-PARTY-NOTICES.txt). Keep these files with the program when redistributing it. Norbert’s linked projects have their own licenses.
 
 Heatronic Proxy is an independent open-source project with no affiliation with Bosch or Junkers. Product names identify compatible devices. All trademarks belong to their respective owners.

@@ -1,4 +1,4 @@
-"""Build the four Linux archives from a fixed file list, with no host metadata."""
+"""Build Linux and macOS archives from a fixed file list, with no host metadata."""
 import gzip
 import hashlib
 import io
@@ -12,8 +12,15 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "dist"
-TARGETS = {"armv6": ("arm", "6"), "armv7": ("arm", "7"),
-           "arm64": ("arm64", ""), "amd64": ("amd64", "")}
+# Archive suffix -> GOOS, GOARCH, optional GOARM.
+TARGETS = {
+    "linux-armv6": ("linux", "arm", "6"),
+    "linux-armv7": ("linux", "arm", "7"),
+    "linux-arm64": ("linux", "arm64", ""),
+    "linux-amd64": ("linux", "amd64", ""),
+    "macos-arm64": ("darwin", "arm64", ""),
+    "macos-amd64": ("darwin", "amd64", ""),
+}
 FILES = ["LICENSE", "THIRD-PARTY-NOTICES.txt", "SECURITY.md", "README.md", "README.en.md",
          "docs/installation.md", "docs/installation.en.md", "docs/wws.md", "docs/wws.en.md",
          "examples/read.py", "examples/wws.py", "deploy/heatronic-proxy.service"]
@@ -44,15 +51,15 @@ def main(version):
     checksums = []
     with tempfile.TemporaryDirectory() as work:
         binary = Path(work) / "heatronic-proxy"
-        for target, (arch, arm) in TARGETS.items():
-            env = dict(os.environ, GOOS="linux", GOARCH=arch, CGO_ENABLED="0",
+        for target, (system, arch, arm) in TARGETS.items():
+            env = dict(os.environ, GOOS=system, GOARCH=arch, CGO_ENABLED="0",
                        GOFLAGS="", GOAMD64="v1", GOARM64="v8.0", GOWORK="off")
             if arm:
                 env["GOARM"] = arm
             subprocess.run(["go", "build", "-buildvcs=false", "-trimpath",
                             "-ldflags", "-s -w -X main.version=" + version,
                             "-o", str(binary), "./cmd/heatronic-proxy"], env=env, check=True)
-            out = OUT / ("heatronic-proxy-linux-" + target + ".tar.gz")
+            out = OUT / ("heatronic-proxy-" + target + ".tar.gz")
             archive(out, binary.read_bytes(), go_license, version)
             checksums.append(hashlib.sha256(out.read_bytes()).hexdigest() + "  " + out.name)
     (OUT / "SHA256SUMS").write_text("\n".join(checksums) + "\n")

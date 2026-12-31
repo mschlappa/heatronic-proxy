@@ -1,10 +1,10 @@
-Heatronic Proxy · Linux
+Heatronic Proxy · Linux and macOS
 
-Die MIT-Lizenz für Heatronic Proxy steht in LICENSE. Die Linux-Pakete
+Die MIT-Lizenz für Heatronic Proxy steht in LICENSE. Alle Pakete
 enthalten die Go-Lizenz in GO-LICENSE. Für Teile der Go-Laufzeit, die
 aus Inferno stammen, gilt zusätzlich der unten stehende Lizenzhinweis.
 
-See LICENSE for the Heatronic Proxy MIT license. The Linux packages
+See LICENSE for the Heatronic Proxy MIT license. All packages
 include the Go license in GO-LICENSE. The additional notice below
 applies to the parts of the Go runtime derived from Inferno.
 

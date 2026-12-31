@@ -1,10 +1,12 @@
-# Auf dem Raspberry Pi starten
+# Heatronic Proxy auf Linux und macOS
 
 [Zur Übersicht](../README.md) · [English](installation.en.md)
 
 ## Download
 
-Öffne auf dem Raspberry Pi ein Terminal in einem **leeren Ordner**. Du brauchst Linux mit `curl`, `tar` und `sha256sum`. Kopiere beide Zeilen zusammen ins Terminal. Der erste Befehl lädt das [kommentierte Skript](https://github.com/mschlappa/heatronic-proxy/blob/main/download.sh). Der zweite führt es nur bei erfolgreichem Download aus.
+Auf dem **Mac** kannst du die [Demo](../README.md#erste-schritte-ohne-heizung) und den lokalen Empfangstest ausprobieren. Für den Anschluss der Pitiny brauchst du **Linux**, etwa auf einem Raspberry Pi.
+
+Öffne ein Terminal in einem **leeren Ordner** auf dem Rechner, auf dem du das Programm starten willst. Du brauchst `curl`, `tar` und für die Prüfung `shasum` (macOS) oder `sha256sum` (Linux). Kopiere beide Zeilen zusammen ins Terminal. Der erste Befehl lädt das [kommentierte Skript](https://github.com/mschlappa/heatronic-proxy/blob/main/download.sh). Der zweite führt es nur bei erfolgreichem Download aus.
 
 ```sh
 curl -fsSLO https://raw.githubusercontent.com/mschlappa/heatronic-proxy/main/download.sh &&
@@ -24,7 +26,7 @@ Falls eine Zieldatei oder der Ordner `heatronic-proxy` bereits existiert, bricht
 
 ### Manueller Download
 
-Du kannst auch das passende [Linux-Paket und SHA256SUMS](https://github.com/mschlappa/heatronic-proxy/releases/tag/v0.1.1) selbst herunterladen. Mit `uname -m` findest du die passende Tabellenzeile.
+Du kannst auch [das passende Paket und SHA256SUMS](https://github.com/mschlappa/heatronic-proxy/releases/tag/v0.1.2) selbst herunterladen. Wähle die Zeile für dein Betriebssystem und die Ausgabe von `uname -m`.
 
 | Ausgabe von `uname -m` | Paket | Typischer Einsatz |
 | --- | --- | --- |
@@ -32,8 +34,21 @@ Du kannst auch das passende [Linux-Paket und SHA256SUMS](https://github.com/msch
 | `armv7l` oder `armv8l` | `linux-armv7` | Pi 2 und neuere Modelle mit 32-Bit-Kernel |
 | `aarch64` | `linux-arm64` | Pi mit 64-Bit-Kernel |
 | `x86_64` | `linux-amd64` | Linux-PC, etwa zum Ausprobieren |
+| `arm64` | `macos-arm64` | Mac mit Apple Silicon |
+| `x86_64` | `macos-amd64` | Mac mit Intel-Prozessor |
 
-Speichere beide Dateien im selben leeren Ordner. Prüfe das Paket und entpacke es nur nach einem `OK`. Im Beispiel steht `armv6` für den ersten Pi. Ersetze es bei Bedarf durch `armv7`, `arm64` oder `amd64`.
+Speichere beide Dateien im selben leeren Ordner. Prüfe das Paket und entpacke es nur nach einem `OK`. Die Mac-Pakete sind nicht von Apple notarisiert.
+
+**macOS** – Für einen Intel-Mac ersetze `arm64` durch `amd64`.
+
+```sh
+file=heatronic-proxy-macos-arm64.tar.gz
+grep -F "  $file" SHA256SUMS | shasum -a 256 -c - &&
+tar -xzf "$file" &&
+cd heatronic-proxy
+```
+
+**Linux** – Im Beispiel steht `armv6` für den ersten Pi. Ersetze es bei Bedarf durch `armv7`, `arm64` oder `amd64`.
 
 ```sh
 file=heatronic-proxy-linux-armv6.tar.gz
@@ -42,7 +57,7 @@ tar -xzf "$file" &&
 cd heatronic-proxy
 ```
 
-Noch keine Platine? Probiere zuerst die [Demo](../README.md#erste-schritte-ohne-heizung).
+Weiter zur [Demo auf macOS und Linux](../README.md#erste-schritte-ohne-heizung). Die folgenden Abschnitte gelten für den Betrieb mit einer Pitiny unter Linux.
 
 ## Anschluss prüfen
 

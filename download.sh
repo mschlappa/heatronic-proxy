@@ -1,12 +1,12 @@
 #!/bin/sh
-# Lädt das Linux-Paket in den aktuellen Ordner. Keine Installation, kein
+# Lädt das Linux- oder macOS-Paket in den aktuellen Ordner. Keine Installation, kein
 # Dienststart und kein Zugriff auf den Heizungsbus. Aufruf: sh download.sh
 set -eu
 
 # Version und SHA-256 der veröffentlichten Prüfsummenliste gehören zusammen.
 # So würde auch eine nachträglich ausgetauschte Liste auffallen.
-version=v0.1.1
-sums_hash=22f82bed5b019990daf66fff2026b06cbb88ef855964f94db778ab316f3327ff
+version=v0.1.2
+sums_hash=bc4f2a03325d00bd8f9d9f595c98c2cccdbcb4951804efac1f0ea4fc2f8f2bac
 base="https://github.com/mschlappa/heatronic-proxy/releases/download/$version"
 
 # Meldungen auf Deutsch oder Englisch, je nach Sprache des Terminals.
@@ -17,22 +17,34 @@ say() {
     esac
 }
 
-# uname meldet die Architektur des laufenden Systems. Der erste Pi und
-# der erste Pi Zero brauchen die eigene ARMv6-Ausgabe.
-if [ "$(uname -s)" != Linux ]; then
-    say "Bitte auf dem Linux-Rechner ausführen." "Run this script on Linux." >&2
-    exit 1
-fi
+# Ein Mac und ein Pi können beide ARM64 melden. Für das passende Paket
+# brauchen wir deshalb auch das Betriebssystem.
+system=$(uname -s)
 arch=$(uname -m)
-case "$arch" in
-    armv6l)         cpu=armv6 ;;
-    armv7l|armv8l)  cpu=armv7 ;;
-    aarch64|arm64)  cpu=arm64 ;;
-    x86_64)         cpu=amd64 ;;
-    *) say "Unbekannte Architektur: $arch" "Unsupported architecture: $arch" >&2; exit 1 ;;
+case "$system:$arch" in
+    Linux:armv6l)              target=linux-armv6 ;;
+    Linux:armv7l|Linux:armv8l) target=linux-armv7 ;;
+    Linux:aarch64|Linux:arm64) target=linux-arm64 ;;
+    Linux:x86_64)              target=linux-amd64 ;;
+    Darwin:arm64)              target=macos-arm64 ;;
+    Darwin:x86_64)             target=macos-amd64 ;;
+    *) say "Kein Paket für $system ($arch)." "No package for $system ($arch)." >&2; exit 1 ;;
 esac
-file="heatronic-proxy-linux-$cpu.tar.gz"
-printf 'Heatronic Proxy %s · Linux %s (%s)\n' "$version" "$cpu" "$arch"
+file="heatronic-proxy-$target.tar.gz"
+printf 'Heatronic Proxy %s · %s\n' "$version" "$target"
+if [ "$system" = Darwin ]; then
+    say "Auf dem Mac laufen Demo und Empfangstest. Die Pitiny braucht Linux." \
+        "The Mac runs the demo and receiver check. The Pitiny requires Linux."
+fi
+
+# Beide Werkzeuge lesen dieselbe Prüfsummenliste von der Standardeingabe.
+verify() {
+    if [ "$system" = Darwin ]; then
+        shasum -a 256 -c -
+    else
+        sha256sum -c -
+    fi
+}
 
 # Auch einen vorhandenen Ordner oder einen defekten Link nicht überschreiben.
 for name in heatronic-proxy "$file" SHA256SUMS; do
@@ -56,8 +68,8 @@ trap 'exit 1' HUP INT TERM
 
     # Erst die Liste selbst prüfen, dann nur den Eintrag für unser Paket.
     # Bei einer Abweichung stoppt das Skript vor dem Entpacken.
-    printf '%s  SHA256SUMS\n' "$sums_hash" | sha256sum -c -
-    grep -F "  $file" SHA256SUMS | sha256sum -c -
+    printf '%s  SHA256SUMS\n' "$sums_hash" | verify
+    grep -F "  $file" SHA256SUMS | verify
     tar -xzf "$file"
     test -x heatronic-proxy/heatronic-proxy
 )
