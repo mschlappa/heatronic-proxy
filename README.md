@@ -67,4 +67,10 @@ go build -trimpath -o heatronic-proxy ./cmd/heatronic-proxy
 ./heatronic-proxy -demo
 ```
 
-[Entwicklung und Tests](docs/development.md) · [Sicherheit](SECURITY.md) · [MIT-Lizenz](LICENSE) für den Code in diesem Repository. Norberts verlinkte Projekte haben eigene Lizenzen.
+[Entwicklung und Tests](docs/development.md) · [Sicherheit](SECURITY.md)
+
+## Lizenzen und Marken
+
+Für Heatronic Proxy gilt die [MIT-Lizenz](LICENSE). Die Linux-Pakete enthalten auch die Go-Lizenz in `GO-LICENSE` und [weitere Lizenzhinweise](THIRD-PARTY-NOTICES.txt). Gib diese Dateien zusammen mit dem Programm weiter. Für Norberts verlinkte Projekte gelten deren eigene Lizenzen.
+
+Heatronic Proxy ist ein unabhängiges Open-Source-Projekt ohne Verbindung zu Bosch oder Junkers. Die Produktnamen beschreiben, mit welchen Geräten der Proxy funktioniert. Alle genannten Marken gehören ihren jeweiligen Inhabern.

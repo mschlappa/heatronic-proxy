@@ -14,8 +14,8 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "dist"
 TARGETS = {"armv6": ("arm", "6"), "armv7": ("arm", "7"),
            "arm64": ("arm64", ""), "amd64": ("amd64", "")}
-FILES = ["LICENSE", "SECURITY.md", "README.md", "README.en.md", "docs/installation.md",
-         "docs/installation.en.md", "docs/wws.md", "docs/wws.en.md",
+FILES = ["LICENSE", "THIRD-PARTY-NOTICES.txt", "SECURITY.md", "README.md", "README.en.md",
+         "docs/installation.md", "docs/installation.en.md", "docs/wws.md", "docs/wws.en.md",
          "examples/read.py", "examples/wws.py", "deploy/heatronic-proxy.service"]
 
 

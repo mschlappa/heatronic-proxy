@@ -16,7 +16,7 @@
     x86_64)         cpu=amd64 ;;
     *) echo "Unsupported CPU" >&2; exit 1 ;;
   esac
-  base=https://github.com/mschlappa/heatronic-proxy/releases/download/v0.1.0
+  base=https://github.com/mschlappa/heatronic-proxy/releases/download/v0.1.1
   file=heatronic-proxy-linux-$cpu.tar.gz
   curl -fLO "$base/$file"
   curl -fLO "$base/SHA256SUMS"
@@ -32,7 +32,7 @@ cd heatronic-proxy
 ./heatronic-proxy -version
 ```
 
-Für einen manuellen [Download](https://github.com/mschlappa/heatronic-proxy/releases/tag/v0.1.0) gilt folgende Zuordnung.
+Für einen manuellen [Download](https://github.com/mschlappa/heatronic-proxy/releases/tag/v0.1.1) gilt folgende Zuordnung.
 
 | Ausgabe von `uname -m` | Paket | Typischer Einsatz |
 | --- | --- | --- |
