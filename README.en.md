@@ -22,8 +22,8 @@ Norbert also developed [hometop_HT3](https://github.com/norberts1/hometop_HT3), 
 
 ## Try it without hardware
 
-1. Download the matching [Linux archive](https://github.com/mschlappa/heatronic-proxy/releases/latest) and [check its checksum](docs/installation.en.md#download). The archive includes a ready-to-run program. Neither Go nor Python is required to run it.
-2. Extract the archive, open a terminal in the extracted `heatronic-proxy` directory and start the demo.
+1. Use the [Linux download script](docs/installation.en.md#download) or [download the package manually](docs/installation.en.md#manual-download). The archive includes a ready-to-run program. Neither Go nor Python is required to run it.
+2. Open a terminal in the extracted `heatronic-proxy` directory and start the demo.
 
 ```sh
 ./heatronic-proxy -demo

@@ -22,8 +22,8 @@ Von Norbert stammt auch [hometop_HT3](https://github.com/norberts1/hometop_HT3) 
 
 ## Erste Schritte ohne Heizung
 
-1. Lade das passende [Linux-Paket](https://github.com/mschlappa/heatronic-proxy/releases/latest) herunter und [prüfe die Prüfsumme](docs/installation.md#download). Das Paket enthält ein fertiges Programm. Du brauchst weder Go noch Python für den Betrieb.
-2. Entpacke das Archiv. Öffne im entpackten Ordner `heatronic-proxy` ein Terminal und starte die Demo.
+1. Nutze das [Download-Skript für Linux](docs/installation.md#download) oder den [manuellen Download](docs/installation.md#manueller-download). Das Paket enthält ein fertiges Programm. Du brauchst weder Go noch Python für den Betrieb.
+2. Öffne im entpackten Ordner `heatronic-proxy` ein Terminal und starte die Demo.
 
 ```sh
 ./heatronic-proxy -demo

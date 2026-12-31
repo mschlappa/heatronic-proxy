@@ -12,6 +12,8 @@ python3 scripts/release.py v0.1.1
 
 The race detector requires a supported platform and C toolchain. The release script uses Python 3 and Go. It builds static binaries for Linux ARMv6, ARMv7, ARM64 and AMD64. It writes allowlisted files and checksums to `dist/`. Archive metadata excludes local usernames and timestamps. Each archive includes `LICENSE`, `GO-LICENSE` from the build toolchain and [THIRD-PARTY-NOTICES.txt](../THIRD-PARTY-NOTICES.txt) for additional Go runtime notices. When changing the Go version or adding a target, check the runtime source headers against that file before publishing.
 
+After publishing a release, update `version` and `sums_hash` together in [download.sh](https://github.com/mschlappa/heatronic-proxy/blob/main/download.sh). Use the SHA-256 of the entire verified `SHA256SUMS` file, including its final newline. Update both manual download links and test the script in an empty directory.
+
 ## Where to start
 
 - [Command line](../cmd/heatronic-proxy/cli.go) selects local reception, LAN access or a hardware-free demo.

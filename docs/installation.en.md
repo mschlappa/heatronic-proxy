@@ -4,35 +4,27 @@
 
 ## Download
 
-Open a terminal in an empty directory on a Linux system with `curl`, `tar` and `sha256sum`. This block selects the package based on `uname -m`, downloads it from GitHub, checks the checksum and extracts the archive. It runs without administrator privileges.
+Open a terminal in an **empty directory** on your Raspberry Pi. You need Linux with `curl`, `tar` and `sha256sum`. Paste both lines together. The first command downloads the [commented script](https://github.com/mschlappa/heatronic-proxy/blob/main/download.sh). The second runs it only if the download succeeds.
 
 ```sh
-(
-  set -eu
-  case "$(uname -m)" in
-    armv6l)         cpu=armv6 ;;
-    armv7l|armv8l)  cpu=armv7 ;;
-    aarch64|arm64)  cpu=arm64 ;;
-    x86_64)         cpu=amd64 ;;
-    *) echo "Unsupported CPU" >&2; exit 1 ;;
-  esac
-  base=https://github.com/mschlappa/heatronic-proxy/releases/download/v0.1.1
-  file=heatronic-proxy-linux-$cpu.tar.gz
-  curl -fLO "$base/$file"
-  curl -fLO "$base/SHA256SUMS"
-  grep -F "  $file" SHA256SUMS | sha256sum -c -
-  tar -xzf "$file"
-)
+curl -fsSLO https://raw.githubusercontent.com/mschlappa/heatronic-proxy/main/download.sh &&
+sh download.sh
 ```
 
-If the check fails, stop and investigate. After an `OK`, enter the extracted directory.
+The script selects the package for your system, checks both `SHA256SUMS` and the archive, and extracts it into `heatronic-proxy`. It needs no `sudo`, installs no service and does not access the heating bus. The archive and checksum file stay in your download directory.
+
+After two `OK` messages and the success message, check the version.
 
 ```sh
 cd heatronic-proxy
 ./heatronic-proxy -version
 ```
 
-For [manual downloads](https://github.com/mschlappa/heatronic-proxy/releases/tag/v0.1.1), use this table.
+If any output file or the `heatronic-proxy` directory already exists, the script stops. Use a fresh directory. If verification fails, do not use the package.
+
+### Manual download
+
+You can also download the [Linux archive and SHA256SUMS](https://github.com/mschlappa/heatronic-proxy/releases/tag/v0.1.1) yourself. Run `uname -m` and use the matching row below.
 
 | `uname -m` | Package | Typical system |
 | --- | --- | --- |
@@ -40,6 +32,15 @@ For [manual downloads](https://github.com/mschlappa/heatronic-proxy/releases/tag
 | `armv7l` or `armv8l` | `linux-armv7` | Pi 2 or later with a 32-bit kernel |
 | `aarch64` | `linux-arm64` | Pi with a 64-bit kernel |
 | `x86_64` | `linux-amd64` | Linux PC, for example to try the demo |
+
+Save both files in the same empty directory. Check the package and extract it only after an `OK`. The example uses `armv6` for the first Pi. Substitute `armv7`, `arm64` or `amd64` as needed.
+
+```sh
+file=heatronic-proxy-linux-armv6.tar.gz
+grep -F "  $file" SHA256SUMS | sha256sum -c - &&
+tar -xzf "$file" &&
+cd heatronic-proxy
+```
 
 No board yet? Start with the [demo](../README.en.md#try-it-without-hardware).
 
