@@ -30,7 +30,7 @@ def request(key, operation):
                 raise SystemExit("Unexpected handshake")
             signed = hello[:-1] + b" " + operation
             sock.sendall(operation + b" " + tag(signed) + b"\n")
-            response = stream.readline(160)
+            response = stream.readline(256)
             if not re.fullmatch(rb"[A-Z0-9_]+ [0-9a-f]{64}\n", response):
                 raise SystemExit("No valid response. Check the controller before retrying.")
             result, mac = response[:-1].split()
@@ -47,9 +47,14 @@ if __name__ == "__main__":
     group.add_argument("--start", action="store_true", help="request a real hot water charge")
     group.add_argument("--clock-check", action="store_true", help="compare FW100 and host time without adjusting")
     group.add_argument("--clock-sync", action="store_true", help="preview and confirm a single real FW100 clock adjustment")
+    group.add_argument("--hc1", action="store_const", dest="read", const=b"READ_HC1", help="read heating circuit 1 settings")
+    group.add_argument("--dhw-week", action="store_const", dest="read", const=b"READ_DHW_WEEK", help="read hot water schedule")
+    group.add_argument("--circ-week", action="store_const", dest="read", const=b"READ_CIRC_WEEK", help="read circulation schedule")
     args = parser.parse_args()
     secret = load_key(args.key)
     op = b"STATUS" if args.status else b"PROBE"
+    if args.read:
+        op = args.read
     if args.clock_check:
         op = b"CLOCK_CHECK"
     if args.clock_sync:

@@ -33,6 +33,24 @@ python3 examples/wws.py wws-local/control.key
 | `--status` | `STATUS` fragt die Betriebsart aktiv über den Bus ab, ohne eine Ladung anzufordern. |
 | `--start` | Erst nach Eingabe von `START` fordert das Programm eine echte Warmwasserladung an. |
 
+## Einstellungen lokal lesen
+
+Mit der [lokalen Einrichtung](#lokal-freischalten) und genau einer der folgenden Optionen fragt das Beispiel den FW100 direkt ab. Es ändert keine Einstellung.
+
+| Option | Inhalt | Nutzbytes |
+| --- | --- | --- |
+| `--hc1` | Heizkreis 1, gespeicherte Einstellungen (`0x0165`) | 21 |
+| `--dhw-week` | Warmwasserprogramm (`0x01FB`) | 84 |
+| `--circ-week` | Zirkulationsprogramm (`0x020F`) | 84 |
+
+Beispiel mit dem lokalen Schlüssel und dem Heizkreis
+
+```sh
+python3 examples/wws.py wws-local/control.key --hc1
+```
+
+Hinter `DATA_` stehen die geprüften Nutzbytes als Hexadezimalzahlen. Der Proxy gibt eine Woche erst aus, wenn alle vier Teile vorliegen. Bei `NO_REPLY` fehlte eine Antwort. Der Proxy wiederholt die Abfrage nicht automatisch. Bei einem Fehler bleibt das Ergebnis unbekannt. Für eine Sicherung zweimal lesen und die Ergebnisse mit dem Menü vergleichen. Gespeicherte Programme können inaktiv sein. Behandle die Schaltzeiten vertraulich. Auch andere Empfänger am Lesekanal sehen die Busantworten.
+
 ## Antworten verstehen
 
 - `AUTO` ist die gemeldete Automatik. `ACTIVE` bedeutet, dass die Sofortfunktion bereits aktiv ist.

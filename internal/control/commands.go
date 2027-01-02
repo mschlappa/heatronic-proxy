@@ -16,6 +16,9 @@ func (b *Bus) command(op string) (run func(context.Context, string) string, lan 
 			return b.controllerClock, false
 		}
 	}
+	if _, ok := settings[op]; ok {
+		return b.readSettings, false
+	}
 	return nil, false
 }
 
@@ -35,6 +38,11 @@ func (b *Bus) packetAllowed(pkt string) bool {
 	case "CLOCK_CHECK", "CLOCK_SYNC":
 		return b.clock != nil && (pkt == readIdentity || pkt == readClock ||
 			(b.current == "CLOCK_SYNC" && validAdjustment(pkt)))
+	}
+	for _, p := range settings[b.current] {
+		if pkt == readIdentity || pkt == p.query {
+			return true
+		}
 	}
 	return false
 }

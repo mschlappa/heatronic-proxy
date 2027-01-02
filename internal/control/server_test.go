@@ -44,6 +44,10 @@ func sign(key []byte, text string) string {
 
 func TestControlChannel(t *testing.T) {
 	r := clockRig(t, auto, auto, success, identity, slow, identity, slow, taken+announced)
+	r.replies = append(r.replies, identity)
+	for _, p := range settings["READ_DHW_WEEK"] {
+		r.replies = append(r.replies, readAck6+frame(p.prefix+strings.Repeat("\xff", p.size)))
+	}
 	ln, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -97,6 +101,7 @@ func TestControlChannel(t *testing.T) {
 	call("CLOCK_SYNC", "", func(line string) string { return strings.Replace(line, "CLOCK_SYNC", "CLOCK_CHECK", 1) })
 	call("CLOCK_CHECK", "CLOCK_SLOW_180S", nil)
 	call("CLOCK_SYNC", "CLOCK_CONFIRMED", nil)
+	call("READ_DHW_WEEK", "DATA_"+strings.Repeat("FF", 84), nil)
 	cancel()
 	if err := <-done; err != nil {
 		t.Fatal(err)
@@ -107,7 +112,11 @@ func TestControlChannel(t *testing.T) {
 	const start = "232153110710ff000015ffffdd"
 	const clockRead = "233f4d0000ce233f430100f4233f430200f223215311049002000ab0232153110490060008a2"
 	const clockWrite = "232153110b1006001c020c1d22380200ad"
-	if hex.EncodeToString([]byte(strings.Join(r.sent, ""))) != preflight+preflight+start+clockRead+clockRead+clockWrite {
+	expected := preflight + preflight + start + clockRead + clockRead + clockWrite + strings.TrimSuffix(clockRead, "232153110490060008a2")
+	for _, p := range settings["READ_DHW_WEEK"] {
+		expected += hex.EncodeToString([]byte(p.query))
+	}
+	if hex.EncodeToString([]byte(strings.Join(r.sent, ""))) != expected {
 		t.Fatalf("unexpected UART packets %x", r.sent)
 	}
 }

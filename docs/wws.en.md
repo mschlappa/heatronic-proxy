@@ -33,6 +33,18 @@ python3 examples/wws.py wws-local/control.key
 | `--status` | `STATUS` actively queries the operating mode without requesting a charge. |
 | `--start` | Requests a real hot water charge only after you type `START`. |
 
+## Read stored settings locally
+
+After local setup, append one of these flags to the example command, e.g. `python3 examples/wws.py wws-local/control.key --hc1`. The client queries the FW100 without changing any settings.
+
+| Option | Data | Bytes |
+| --- | --- | --- |
+| `--hc1` | Heating circuit 1 settings (`0x0165`) | 21 |
+| `--dhw-week` | Hot water schedule (`0x01FB`) | 84 |
+| `--circ-week` | Circulation schedule (`0x020F`) | 84 |
+
+The reply contains `DATA_` followed by the verified payload in hex. Weekly schedules require four complete replies. Treat errors as unknown. On `NO_REPLY` a reply was missing. The proxy does not retry the read automatically. For a backup, read twice and compare with the menu. A stored program can be inactive. Keep schedules private. Other receivers on the data port also see bus responses.
+
 ## Interpreting results
 
 - `AUTO` indicates automatic mode. `ACTIVE` means the function is already active.

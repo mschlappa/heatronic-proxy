@@ -26,7 +26,7 @@ If any output file or the `heatronic-proxy` directory already exists, the script
 
 ### Manual download
 
-You can also download the [archive and SHA256SUMS](https://github.com/mschlappa/heatronic-proxy/releases/tag/v0.2.0) yourself. Choose the row for your operating system and the output of `uname -m`.
+You can also download the [archive and SHA256SUMS](https://github.com/mschlappa/heatronic-proxy/releases/tag/v0.3.0) yourself. Choose the row for your operating system and the output of `uname -m`.
 
 | `uname -m` | Package | Typical system |
 | --- | --- | --- |

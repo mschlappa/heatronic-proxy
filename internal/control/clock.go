@@ -14,11 +14,9 @@ import (
 // direkt nach seiner Kennung und nach Typ 0x06. Beide Abfragen haben
 // vier Nutzbytes für die Pitiny, der Stellbefehl hat elf.
 const (
-	readIdentity   = "\x23\x21\x53\x11\x04\x90\x02\x00\x0a\xb0"
 	clockBroadcast = "\x90\x00\x06\x00"
 	readClock      = "\x23\x21\x53\x11\x04\x90\x06\x00\x08\xa2"
 	setClockHead   = "\x23\x21\x53\x11\x0b\x10\x06\x00"
-	readAck4       = "\x23\x21\x73\x04\x00\xce"
 	setClockAck    = "\x23\x21\x73\x0b\x00\xd0"
 	busAccepted    = "\x0d\x00\x00\x01\x00"
 	busRejected    = "\x0d\x00\x00\x04\x00"
@@ -58,29 +56,6 @@ func parseClock(p []byte) time.Time {
 func validAdjustment(pkt string) bool {
 	return len(pkt) == 17 && pkt[:8] == setClockHead && !parseClock([]byte(pkt[8:16])).IsZero() &&
 		ht.Checksum([]byte(pkt[:16])) == pkt[16]
-}
-
-// Für die Vorabfrage zählen nur Direktantworten an die Pitiny nach der
-// passenden Adapterquittung. Eine ältere Rundmeldung genügt hier nicht.
-func (b *Bus) readDirect(ctx context.Context, query, prefix string, size int) ([]byte, string) {
-	var payload []byte
-	result := b.exchange(ctx, query, b.delays.read, func(d []byte) bool {
-		i := bytes.Index(d, []byte(prefix))
-		n := len(prefix) + size + 2
-		if i < 0 || len(d)-i < n {
-			return false
-		}
-		f := d[i : i+n]
-		if bytes.Count(d, []byte(readAck4)) == 1 && bytes.Contains(d[:i], []byte(readAck4)) &&
-			bytes.Count(d, []byte(prefix)) == 1 && valid(f) {
-			payload = bytes.Clone(f[len(prefix) : n-2])
-		}
-		return true
-	})
-	if result == "" && payload == nil {
-		result = "BLOCKED"
-	}
-	return payload, result
 }
 
 // Wir korrigieren nur den Gang der Uhr. Bei anderem Datum, einer
@@ -126,12 +101,8 @@ func clockReceipt(d []byte) (reported time.Time, rejected bool) {
 }
 
 func (b *Bus) controllerClock(ctx context.Context, op string) string {
-	id, result := b.readDirect(ctx, readIdentity, "\x90\x0d\x02\x00", 10)
-	if result != "" {
+	if result := b.checkController(ctx); result != "" {
 		return result
-	}
-	if id[0] != 105 {
-		return "UNSUPPORTED_CONTROLLER"
 	}
 	if op == "CLOCK_AUTO" {
 		// Die Direktantwort kann veraltet sein. Nur die beiden

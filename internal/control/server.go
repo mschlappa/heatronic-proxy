@@ -152,7 +152,12 @@ func (b *Bus) handle(ctx context.Context, c net.Conn, ip string) {
 	case "PROBE", "START", "STATUS":
 		log.Printf("WWS %s %s", op, result)
 	default:
-		log.Printf("FW100 %s %s", op, result)
+		// Zeitprogramme gehören nur in die signierte Antwort.
+		status := result
+		if strings.HasPrefix(result, "DATA_") {
+			status = "OK"
+		}
+		log.Printf("FW100 %s %s", op, status)
 	}
 	if c.SetWriteDeadline(time.Now().Add(2*time.Second)) != nil {
 		return
