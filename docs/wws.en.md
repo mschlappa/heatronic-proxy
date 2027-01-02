@@ -56,7 +56,7 @@ To disable control, wait for the request to finish and restart the proxy without
 
 ## FW100 clock
 
-**Experimental, tested in simulation only.** Adjusting the FW100 clock may skip or repeat a scheduled change. Choose a time well away from heating, hot water or circulation transitions. Clock rate calibration stays unchanged.
+**Experimental.** Adjusting the FW100 clock may skip or repeat a scheduled change. Choose a time well away from heating, hot water or circulation transitions. Clock rate calibration stays unchanged.
 
 Existing hot water installations keep clock control disabled. Add `-clock-sync-zone Europe/Berlin` to the proxy startup options to enable both local clock operations, replacing the example with the controller's time zone. The [local control key](#local-opt-in) is required and also enables hot water control. Only connections from `127.0.0.1` can use the clock operations. There is no background synchronization.
 
@@ -66,7 +66,7 @@ The following command queries the controller identity and time without changing 
 python3 examples/wws.py wws-local/control.key --clock-check
 ```
 
-`CLOCK_SLOW_180S` means the controller is three minutes behind. `CLOCK_FAST_60S` means one minute ahead. A difference of less than ten seconds returns `CLOCK_OK` and leaves the clock alone.
+`CLOCK_SLOW_180S` means the reported time is three minutes behind. `CLOCK_FAST_60S` means one minute ahead. A direct reply may contain an older value. Use regular time broadcasts for precise comparisons. A difference of less than ten seconds returns `CLOCK_OK` and leaves the clock alone.
 
 To request one adjustment, the example client below first checks the difference and asks you to type `SYNC`. The proxy then repeats all preconditions and takes the time from the Linux host.
 
@@ -76,4 +76,4 @@ python3 examples/wws.py wws-local/control.key --clock-sync
 
 - The controller must report product ID 105, the same date and a valid weekday. The Linux clock must be synchronized. Corrections exceeding ten minutes are blocked, as are adjustments within ten minutes of midnight or a time zone transition.
 - `CLOCK_UNSYNCED` indicates a problem with time synchronization or the kernel status query. `CLOCK_BLOCKED` indicates a failed calendar or time check.
-- `CLOCK_CONFIRMED` requires both adapter and bus acknowledgements and a fresh direct reply within five seconds of the host time. `CLOCK_REJECTED` indicates rejection on the bus. If the connection drops or the result is `CLOCK_UNCONFIRMED`, check the physical controller. The proxy never retries an adjustment.
+- After sending the adjustment, the proxy waits up to 3.8 seconds for the adapter and bus acknowledgements followed by the FW100 time broadcast. It reports `CLOCK_CONFIRMED` if that time is within five seconds of the host clock. It sends no follow-up read request. `CLOCK_REJECTED` indicates rejection on the bus. If the connection drops or the result is `CLOCK_UNCONFIRMED`, check the physical controller. The proxy never retries an adjustment.

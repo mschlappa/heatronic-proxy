@@ -16,6 +16,7 @@ var (
 	identity  = readAck4 + frame("\x90\x0d\x02\x00\x69"+strings.Repeat("\x00", 9))
 	slow      = readAck4 + frame("\x90\x0d\x06\x00\x1c\x02\x0c\x1d\x1f\x38\x02\x00")
 	onTime    = readAck4 + frame("\x90\x0d\x06\x00\x1c\x02\x0c\x1d\x22\x38\x02\x00")
+	announced = frame("\x90\x00\x06\x00\x1c\x02\x0c\x1d\x22\x38\x02\x00")
 	pre       = []string{askType, askMode, askAddress, readIdentity, readClock}
 )
 
@@ -125,14 +126,18 @@ func TestClockPreflight(t *testing.T) {
 func TestClockOneWrite(t *testing.T) {
 	sent := append(pre, adjustment)
 	clockRig(t, identity, slow, setClockAck+busRejected).check(t, "CLOCK_SYNC", "CLOCK_REJECTED", sent...)
-	all := append(sent, readClock)
-	clockRig(t, identity, slow, taken, onTime).check(t, "CLOCK_SYNC", "CLOCK_CONFIRMED", all...)
-	for _, reply := range []string{"", setClockAck, busAccepted, busAccepted + setClockAck, taken + busRejected, taken + busAccepted, taken + strings.Repeat("x", maxData)} {
+	// Nach dem Stellen meldet der FW100 seine neue Zeit von sich aus.
+	// Auf dem Bus folgt kein weiterer Lesebefehl.
+	clockRig(t, identity, slow, taken+announced).check(t, "CLOCK_SYNC", "CLOCK_CONFIRMED", sent...)
+	for _, reply := range []string{
+		"", taken, setClockAck + announced, busAccepted + announced, busAccepted + setClockAck + announced,
+		taken + busRejected + announced, taken + busAccepted + announced, taken + strings.Repeat("x", maxData),
+		announced + taken, setClockAck + announced + busAccepted, taken + onTime,
+		taken + announced[:13], taken + announced[:12] + "\x00\x00",
+		taken + frame("\x90\x00\x06\x00"+slow[10:18]),
+		taken + frame("\x90\x00\x06\x00"+onTime[10:17]+"\x04"),
+	} {
 		clockRig(t, identity, slow, reply).check(t, "CLOCK_SYNC", "CLOCK_UNCONFIRMED", sent...)
-	}
-	for _, reply := range []string{"", slow, onTime[6:], onTime + slow} {
-		// Auch eine zur Quittung gelieferte Zeit darf nicht als neue Antwort zählen.
-		clockRig(t, identity, slow, taken+onTime, reply).check(t, "CLOCK_SYNC", "CLOCK_UNCONFIRMED", all...)
 	}
 	r := clockRig(t, identity, slow)
 	send := r.send
@@ -149,6 +154,20 @@ func TestClockOneWrite(t *testing.T) {
 	r.check(t, "CLOCK_SYNC", "CLOCK_UNCONFIRMED", sent...)
 }
 
+// So wächst der Empfangspuffer, wenn Quittungen und Zeittelegramm
+// einzeln und mit anderem Busverkehr dazwischen eintreffen.
+func TestClockReceiptInParts(t *testing.T) {
+	data := []byte(setClockAck + devices + busAccepted + auto + announced)
+	for i := range data {
+		if stamp, rejected := clockReceipt(data[:i]); rejected || !stamp.IsZero() {
+			t.Fatalf("premature receipt at byte %d", i)
+		}
+	}
+	if stamp, rejected := clockReceipt(data); rejected || !stamp.Equal(reference) {
+		t.Fatalf("missing broadcast: %v", stamp)
+	}
+}
+
 func TestClockThresholds(t *testing.T) {
 	for _, s := range []int{-10, -9, 6, 9, 10} {
 		now := reference.Add(time.Duration(s) * time.Second)
@@ -161,7 +180,7 @@ func TestClockThresholds(t *testing.T) {
 		}
 	}
 	for _, s := range []int{5, 6} {
-		r := clockRig(t, identity, slow, taken, onTime)
+		r := clockRig(t, identity, slow, taken+announced)
 		calls := 0
 		r.clock = func() time.Time {
 			calls++
@@ -174,6 +193,6 @@ func TestClockThresholds(t *testing.T) {
 		if s == 6 {
 			want = "CLOCK_UNCONFIRMED"
 		}
-		r.check(t, "CLOCK_SYNC", want, append(pre, adjustment, readClock)...)
+		r.check(t, "CLOCK_SYNC", want, append(pre, adjustment)...)
 	}
 }

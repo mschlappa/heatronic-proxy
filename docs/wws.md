@@ -56,7 +56,7 @@ Zum Deaktivieren beende den Proxy nach Abschluss des Auftrags und starte ihn ohn
 
 ## Uhr des FW100
 
-**Experimentell, bisher nur simuliert.** Der FW100 führt die Uhr für seine Zeitprogramme. Eine Korrektur kann einen Schaltzeitpunkt überspringen oder wiederholen. Wähle dafür einen Zeitpunkt fern von Heizungs-, Warmwasser- und Zirkulationswechseln. Die Gangkorrektur im Menü bleibt unverändert.
+**Experimentell.** Der FW100 führt die Uhr für seine Zeitprogramme. Eine Korrektur kann einen Schaltzeitpunkt überspringen oder wiederholen. Wähle dafür einen Zeitpunkt fern von Heizungs-, Warmwasser- und Zirkulationswechseln. Die Gangkorrektur im Menü bleibt unverändert.
 
 Diese Funktion ist im bisherigen WW-Sofort-Betrieb gesperrt. Erst die zusätzliche Startoption `-clock-sync-zone Europe/Berlin` beim vorhandenen Proxy erlaubt beide Uhraufträge. Wähle die Zeitzone des Reglers. Der Schlüssel aus der [lokalen Einrichtung](#lokal-freischalten) ist erforderlich und schaltet auch WW-Sofort frei. Beide Uhraufträge sind auf `127.0.0.1` beschränkt. Es gibt keinen automatischen Zeitabgleich.
 
@@ -66,7 +66,7 @@ Mit diesem Befehl fragt der Proxy die Kennung und Uhrzeit direkt ab. Er stellt d
 python3 examples/wws.py wws-local/control.key --clock-check
 ```
 
-`CLOCK_SLOW_180S` bedeutet drei Minuten Nachgang. Bei `CLOCK_FAST_60S` geht die Uhr eine Minute vor. Unter zehn Sekunden Abweichung meldet der Proxy `CLOCK_OK` und lässt die Uhr unverändert.
+Bei `CLOCK_SLOW_180S` liegt die gemeldete Zeit drei Minuten zurück, bei `CLOCK_FAST_60S` eine Minute voraus. Der FW100 kann auf direkte Anfragen einen älteren Wert liefern. Für genaue Vergleiche eignen sich seine regelmäßigen Zeitmeldungen. Unter zehn Sekunden Abweichung meldet der Proxy `CLOCK_OK` und lässt die Uhr unverändert.
 
 Für eine einmalige Korrektur zeigt `--clock-sync` erst den Vergleich an. Nur die Eingabe von `SYNC` erlaubt dem Beispielprogramm, den Auftrag abzuschicken. Der Proxy prüft alle Voraussetzungen erneut und verwendet die eigene Rechnerzeit.
 
@@ -76,4 +76,4 @@ python3 examples/wws.py wws-local/control.key --clock-sync
 
 - Erforderlich sind die FW100-Kennung 105, ein synchronisierter Linux-Rechner, ein gültiger Wochentag und dasselbe Datum. Bei mehr als zehn Minuten Abweichung sowie im Bereich von zehn Minuten um Mitternacht und die Zeitumstellung ist die Korrektur gesperrt.
 - `CLOCK_UNSYNCED` weist auf den Zeitdienst oder die fehlende Abfrage des Kernelstatus hin. `CLOCK_BLOCKED` bedeutet, dass Zeit oder Kalender die Prüfung nicht bestanden haben.
-- `CLOCK_CONFIRMED` erfordert die Quittungen von Pitiny und Bus sowie eine neue Direktantwort mit höchstens fünf Sekunden Abweichung. `CLOCK_REJECTED` bedeutet Ablehnung am Bus. Bei `CLOCK_UNCONFIRMED` oder Verbindungsabbruch zuerst am FW100 nachsehen. Der Proxy wiederholt den Stellbefehl nie.
+- Nach dem Stellen wartet der Proxy bis zu 3,8 Sekunden auf beide Quittungen und die anschließende Zeitmeldung des FW100 an alle Teilnehmer. Weicht die gemeldete Zeit höchstens fünf Sekunden von der Rechnerzeit ab, meldet er `CLOCK_CONFIRMED`. Eine weitere Leseanfrage entfällt. `CLOCK_REJECTED` bedeutet Ablehnung am Bus. Bei `CLOCK_UNCONFIRMED` oder Verbindungsabbruch zuerst am FW100 nachsehen. Der Proxy wiederholt den Stellbefehl nie.

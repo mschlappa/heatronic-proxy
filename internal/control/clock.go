@@ -58,8 +58,8 @@ func validAdjustment(pkt string) bool {
 		ht.Checksum([]byte(pkt[:16])) == pkt[16]
 }
 
-// Es zählt nur eine vollständige Direktantwort an die Pitiny nach der
-// passenden Adapterquittung. Eine reguläre Rundmeldung genügt nie.
+// Für die Vorabfrage zählen nur Direktantworten an die Pitiny nach der
+// passenden Adapterquittung. Eine ältere Rundmeldung genügt hier nicht.
 func (b *Bus) readDirect(ctx context.Context, query, prefix string, size int) ([]byte, string) {
 	var payload []byte
 	result := b.exchange(ctx, query, b.delays.read, func(d []byte) bool {
@@ -98,21 +98,29 @@ func difference(now, reported time.Time) (time.Duration, bool) {
 	return delta, delta.Abs() <= maxAdjustment
 }
 
-func clockReceipt(d []byte) string {
+// Direkt nach dem Stellen sendet der FW100 seine Uhrzeit an alle.
+// Nur eine neue Rundmeldung hinter beiden Quittungen gehört zum Auftrag.
+// Die drei Nachrichten dürfen in einem oder mehreren Leseblöcken ankommen.
+func clockReceipt(d []byte) (reported time.Time, rejected bool) {
 	i := bytes.Index(d, []byte(setClockAck))
 	if i < 0 || bytes.Count(d, []byte(setClockAck)) != 1 {
-		return ""
+		return time.Time{}, false
 	}
 	rest := d[i+len(setClockAck):]
 	accepted := bytes.Count(rest, []byte(busAccepted))
-	rejected := bytes.Count(rest, []byte(busRejected))
-	if accepted+rejected != 1 {
-		return ""
+	denied := bytes.Count(rest, []byte(busRejected))
+	if accepted+denied != 1 {
+		return time.Time{}, false
 	}
-	if rejected == 1 {
-		return "CLOCK_REJECTED"
+	if denied == 1 {
+		return time.Time{}, true
 	}
-	return "ACCEPTED"
+	rest = rest[bytes.Index(rest, []byte(busAccepted))+len(busAccepted):]
+	i = bytes.Index(rest, []byte("\x90\x00\x06\x00"))
+	if i < 0 || len(rest)-i < 14 || !valid(rest[i:i+14]) {
+		return time.Time{}, false
+	}
+	return parseClock(rest[i+4 : i+12]), false
 }
 
 func (b *Bus) controllerClock(ctx context.Context, op string) string {
@@ -149,13 +157,13 @@ func (b *Bus) controllerClock(ctx context.Context, op string) string {
 		return "INVALID"
 	}
 
-	// Genau ein Versuch. Auch nach einem Schreibfehler können bereits
-	// Bytes beim Regler sein. Ausschließlich ein frischer Vergleich nach
-	// der Quittung kann die Übernahme bestätigen.
-	var receipt string
+	// Ein einziger Stellbefehl. Eine weitere Leseanfrage würde den
+	// Empfangspuffer leeren und könnte die Bestätigung verwerfen.
+	var reported time.Time
+	var rejected bool
 	result = b.exchange(ctx, clockPacket(now), b.delays.read, func(d []byte) bool {
-		receipt = clockReceipt(d)
-		return receipt != ""
+		reported, rejected = clockReceipt(d)
+		return rejected || !reported.IsZero()
 	})
 	if result == "BUS_NOT_READY" {
 		return result
@@ -163,14 +171,10 @@ func (b *Bus) controllerClock(ctx context.Context, op string) string {
 	if result != "" {
 		return "CLOCK_UNCONFIRMED"
 	}
-	if receipt == "CLOCK_REJECTED" {
-		return receipt
+	if rejected {
+		return "CLOCK_REJECTED"
 	}
-	data, result = b.readDirect(ctx, readClock, reply, 8)
-	if result != "" {
-		return "CLOCK_UNCONFIRMED"
-	}
-	delta, ok = difference(b.clock(), parseClock(data))
+	delta, ok = difference(b.clock(), reported)
 	if !ok || delta.Abs() > tolerance {
 		return "CLOCK_UNCONFIRMED"
 	}

@@ -43,7 +43,7 @@ func sign(key []byte, text string) string {
 }
 
 func TestControlChannel(t *testing.T) {
-	r := clockRig(t, auto, auto, success, identity, slow, identity, slow, taken, onTime)
+	r := clockRig(t, auto, auto, success, identity, slow, identity, slow, taken+announced)
 	ln, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -106,8 +106,8 @@ func TestControlChannel(t *testing.T) {
 	const preflight = "233f4d0000ce233f430100f4233f430200f2232153110690ff001900d3ba"
 	const start = "232153110710ff000015ffffdd"
 	const clockRead = "233f4d0000ce233f430100f4233f430200f223215311049002000ab0232153110490060008a2"
-	const clockWriteAndVerify = "232153110b1006001c020c1d22380200ad232153110490060008a2"
-	if hex.EncodeToString([]byte(strings.Join(r.sent, ""))) != preflight+preflight+start+clockRead+clockRead+clockWriteAndVerify {
+	const clockWrite = "232153110b1006001c020c1d22380200ad"
+	if hex.EncodeToString([]byte(strings.Join(r.sent, ""))) != preflight+preflight+start+clockRead+clockRead+clockWrite {
 		t.Fatalf("unexpected UART packets %x", r.sent)
 	}
 }
