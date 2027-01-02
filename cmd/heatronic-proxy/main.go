@@ -12,7 +12,7 @@ import (
 	"syscall"
 
 	"github.com/mschlappa/heatronic-proxy/internal/rxproxy"
-	"github.com/mschlappa/heatronic-proxy/internal/wws"
+	"github.com/mschlappa/heatronic-proxy/internal/control"
 )
 
 // Der gemeinsame Schlüssel besteht aus genau 32 Binärbytes. Der Prozess
@@ -49,7 +49,7 @@ type port interface {
 // hier denselben Datenstrom, den wir anschließend an alle Leser verteilen.
 type source struct {
 	io.ReadCloser
-	bus *wws.Bus
+	bus *control.Bus
 }
 
 func (s source) Read(b []byte) (int, error) {
@@ -68,7 +68,7 @@ func serve(parent context.Context, p port, rx, ctrl []net.Listener, key []byte, 
 	if len(ctrl) > 0 {
 		// Nur WW-Sofort bekommt p.send. Alle Clients verwenden
 		// dasselbe Bus-Objekt, damit nie zwei Aufträge gleichzeitig laufen.
-		bus, err := wws.New(key, p.send, client)
+		bus, err := control.New(key, p.send, client)
 		if err != nil {
 			p.Close()
 			return err

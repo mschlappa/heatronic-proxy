@@ -1,7 +1,7 @@
-// Package wws bearbeitet Warmwasser sofort (WWS). Diese Datei prüft,
+// Package control bearbeitet Warmwasser sofort (WWS). Diese Datei prüft,
 // wer welchen Auftrag stellen darf. In bus.go wird daraus bei Bedarf
 // eine feste Folge von Anfragen an den Pitiny und den Heizungsregler.
-package wws
+package control
 
 import (
 	"bytes"

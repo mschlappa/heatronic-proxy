@@ -19,8 +19,8 @@ After publishing a release, update `version` and `sums_hash` together in [downlo
 - [Command line](../cmd/heatronic-proxy/cli.go) selects local reception, LAN access or a hardware-free demo.
 - [Serial device](../cmd/heatronic-proxy/serial_linux.go) uses 19200 baud, 8N1 with an exclusive port lock.
 - [Data distribution](../internal/rxproxy/proxy.go) starts a 50 ms window on the first read. A full buffer or new reader may flush it earlier. Each reader has its own queue. On overflow the proxy disconnects only that reader.
-- [Control server](../internal/wws/server.go) authenticates the fixed operations. [Bus logic](../internal/wws/bus.go) performs the FW100 checks before sending any charge request.
-- [Simulated controller](../internal/wws/bus_test.go) covers timeouts, delayed confirmations, retries and blocked states.
+- [Control server](../internal/control/server.go) authenticates the fixed operations. [Bus logic](../internal/control/bus.go) performs the FW100 checks before sending any charge request.
+- [Simulated controller](../internal/control/bus_test.go) covers timeouts, delayed confirmations, retries and blocked states.
 
 ## Control protocol
 

@@ -1,4 +1,4 @@
-package wws
+package control
 
 import (
 	"context"
