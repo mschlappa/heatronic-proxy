@@ -45,7 +45,7 @@ type port interface {
 }
 
 // Genau ein Leser holt die Bytes vom Pitiny. Ein zweiter Leser am Gerät
-// würde einen Teil der Antworten abfangen. Deshalb beobachtet WW-Sofort
+// würde einen Teil der Antworten abfangen. Deshalb beobachtet die Steuerung
 // hier denselben Datenstrom, den wir anschließend an alle Leser verteilen.
 type source struct {
 	io.ReadCloser
@@ -66,7 +66,7 @@ func serve(parent context.Context, p port, rx, ctrl []net.Listener, key []byte, 
 	src := source{ReadCloser: p}
 	var servers sync.WaitGroup
 	if len(ctrl) > 0 {
-		// Nur WW-Sofort bekommt p.send. Alle Clients verwenden
+		// Nur die Steuerung bekommt p.send. Alle Clients verwenden
 		// dasselbe Bus-Objekt, damit nie zwei Aufträge gleichzeitig laufen.
 		bus, err := control.New(key, p.send, client)
 		if err != nil {
@@ -79,7 +79,7 @@ func serve(parent context.Context, p port, rx, ctrl []net.Listener, key []byte, 
 			go func() {
 				defer servers.Done()
 				if err := bus.Serve(ctx, ln); err != nil {
-					cancel(fmt.Errorf("WW-Sofort: %w", err))
+					cancel(fmt.Errorf("Steuerkanal: %w", err))
 				}
 			}()
 		}

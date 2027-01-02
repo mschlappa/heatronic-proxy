@@ -1,6 +1,5 @@
-// Package control bearbeitet Warmwasser sofort (WWS). Diese Datei prüft,
-// wer welchen Auftrag stellen darf. In bus.go wird daraus bei Bedarf
-// eine feste Folge von Anfragen an den Pitiny und den Heizungsregler.
+// Package control führt fest definierte Aufträge am FW100 aus. Alle
+// Verbindungen teilen sich dieselbe Bus-Sperre und denselben Empfänger.
 package control
 
 import (
@@ -66,17 +65,29 @@ func (b *Bus) Serve(ctx context.Context, ln net.Listener) error {
 	}
 }
 
-// Der freigegebene Client darf die Bereitschaft prüfen und Warmwasser anfordern.
-// Die direkte Abfrage der Betriebsart (STATUS) bleibt der Diagnose am Pi
-// vorbehalten. Sie sendet im Gegensatz zu PROBE eine Anfrage an den FW100.
-func (b *Bus) allowed(ip, op string) bool {
+// command verbindet jeden aktiven Auftrag mit seinem Ablauf und seiner
+// Freigabe für den konfigurierten LAN-Client. Unbekannte Aufträge bleiben
+// gesperrt. PROBE liest nur den Empfangsstatus und belegt den Bus nie.
+func (b *Bus) command(op string) (run func(context.Context, string) string, lan bool) {
 	switch op {
-	case "PROBE", "START":
-		return ip == "127.0.0.1" || (b.client != "" && ip == b.client)
+	case "START":
+		return b.warmWater, true
 	case "STATUS":
-		return ip == "127.0.0.1"
+		return b.warmWater, false
 	}
-	return false
+	return nil, false
+}
+
+func (b *Bus) allowed(ip, op string) bool {
+	local := ip == "127.0.0.1"
+	if !local && (b.client == "" || ip != b.client) {
+		return false
+	}
+	if op == "PROBE" {
+		return true
+	}
+	run, lan := b.command(op)
+	return run != nil && (local || lan)
 }
 
 func (b *Bus) tag(text string) string {
