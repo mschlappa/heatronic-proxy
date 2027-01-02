@@ -11,8 +11,8 @@ import (
 	"sync"
 	"syscall"
 
+	"github.com/mschlappa/heatronic-proxy/internal/control"
 	"github.com/mschlappa/heatronic-proxy/internal/rxproxy"
-	"github.com/mschlappa/heatronic-proxy/internal/wws"
 )
 
 // Der gemeinsame Schlüssel besteht aus genau 32 Binärbytes. Der Prozess
@@ -45,11 +45,11 @@ type port interface {
 }
 
 // Genau ein Leser holt die Bytes vom Pitiny. Ein zweiter Leser am Gerät
-// würde einen Teil der Antworten abfangen. Deshalb beobachtet WW-Sofort
+// würde einen Teil der Antworten abfangen. Deshalb beobachtet die Steuerung
 // hier denselben Datenstrom, den wir anschließend an alle Leser verteilen.
 type source struct {
 	io.ReadCloser
-	bus *wws.Bus
+	bus *control.Bus
 }
 
 func (s source) Read(b []byte) (int, error) {
@@ -60,26 +60,30 @@ func (s source) Read(b []byte) (int, error) {
 	return n, err
 }
 
-func serve(parent context.Context, p port, rx, ctrl []net.Listener, key []byte, client string) error {
+func serve(parent context.Context, p port, rx, ctrl []net.Listener, key []byte, cfg control.Config) error {
 	ctx, cancel := context.WithCancelCause(parent)
 	defer cancel(nil)
 	src := source{ReadCloser: p}
 	var servers sync.WaitGroup
 	if len(ctrl) > 0 {
-		// Nur WW-Sofort bekommt p.send. Alle Clients verwenden
+		// Nur die Steuerung bekommt p.send. Alle Clients verwenden
 		// dasselbe Bus-Objekt, damit nie zwei Aufträge gleichzeitig laufen.
-		bus, err := wws.New(key, p.send, client)
+		bus, err := control.New(key, p.send, cfg)
 		if err != nil {
 			p.Close()
 			return err
 		}
 		src.bus = bus
+		if cfg.AutoClock {
+			servers.Add(1)
+			go func() { defer servers.Done(); bus.RunAutoClock(ctx) }()
+		}
 		for _, ln := range ctrl {
 			servers.Add(1)
 			go func() {
 				defer servers.Done()
 				if err := bus.Serve(ctx, ln); err != nil {
-					cancel(fmt.Errorf("WW-Sofort: %w", err))
+					cancel(fmt.Errorf("Steuerkanal: %w", err))
 				}
 			}()
 		}

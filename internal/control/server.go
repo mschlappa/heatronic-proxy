@@ -1,7 +1,6 @@
-// Package wws bearbeitet Warmwasser sofort (WWS). Diese Datei prüft,
-// wer welchen Auftrag stellen darf. In bus.go wird daraus bei Bedarf
-// eine feste Folge von Anfragen an den Pitiny und den Heizungsregler.
-package wws
+// Package control führt fest definierte Aufträge am FW100 aus. Alle
+// Verbindungen teilen sich dieselbe Bus-Sperre und denselben Empfänger.
+package control
 
 import (
 	"bytes"
@@ -19,11 +18,29 @@ import (
 	"time"
 )
 
-func New(key []byte, send func([]byte) error, client string) (*Bus, error) {
+// Config gilt für alle Steuerverbindungen. Ohne Clock bleiben beide
+// Uhraufträge gesperrt. Eine nicht synchronisierte Uhr liefert die Nullzeit.
+type Config struct {
+	Client    string
+	Clock     func() time.Time
+	AutoClock bool
+}
+
+func New(key []byte, send func([]byte) error, cfg Config) (*Bus, error) {
 	if len(key) != 32 || send == nil {
-		return nil, errors.New("WW-Sofort benötigt 32 Schlüsselbytes und einen seriellen Sender")
+		return nil, errors.New("Steuerung benötigt 32 Schlüsselbytes und einen seriellen Sender")
 	}
-	return &Bus{client: client, key: [32]byte(key), send: send, changed: make(chan struct{}, 1), slots: make(chan struct{}, 4), delays: normalDelays}, nil
+	b := &Bus{
+		client: cfg.Client, clock: cfg.Clock, key: [32]byte(key), send: send,
+		changed: make(chan struct{}, 1), slots: make(chan struct{}, 4), delays: normalDelays,
+	}
+	if cfg.AutoClock {
+		if cfg.Clock == nil {
+			return nil, errors.New("Uhrautomatik benötigt eine Zeitquelle")
+		}
+		b.auto = &clockWatch{wake: make(chan struct{}, 1)}
+	}
+	return b, nil
 }
 
 // Serve nimmt Verbindungen an. Maximal vier dürfen gleichzeitig die
@@ -66,17 +83,16 @@ func (b *Bus) Serve(ctx context.Context, ln net.Listener) error {
 	}
 }
 
-// Der freigegebene Client darf die Bereitschaft prüfen und Warmwasser anfordern.
-// Die direkte Abfrage der Betriebsart (STATUS) bleibt der Diagnose am Pi
-// vorbehalten. Sie sendet im Gegensatz zu PROBE eine Anfrage an den FW100.
 func (b *Bus) allowed(ip, op string) bool {
-	switch op {
-	case "PROBE", "START":
-		return ip == "127.0.0.1" || (b.client != "" && ip == b.client)
-	case "STATUS":
-		return ip == "127.0.0.1"
+	local := ip == "127.0.0.1"
+	if !local && (b.client == "" || ip != b.client) {
+		return false
 	}
-	return false
+	if op == "PROBE" {
+		return true
+	}
+	run, lan := b.command(op)
+	return run != nil && (local || lan)
 }
 
 func (b *Bus) tag(text string) string {
@@ -131,7 +147,13 @@ func (b *Bus) handle(ctx context.Context, c net.Conn, ip string) {
 	// Erst hier ist der Auftrag geprüft. Auch die Antwort erhält einen
 	// Prüfwert, damit der Client sie genau dieser Anfrage zuordnen kann.
 	result := b.request(ctx, op)
-	log.Printf("WWS %s %s", op, result)
+	// Bestehende Auswertungen suchen im Protokoll nach „WWS START“.
+	switch op {
+	case "PROBE", "START", "STATUS":
+		log.Printf("WWS %s %s", op, result)
+	default:
+		log.Printf("FW100 %s %s", op, result)
+	}
 	if c.SetWriteDeadline(time.Now().Add(2*time.Second)) != nil {
 		return
 	}

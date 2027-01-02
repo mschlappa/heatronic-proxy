@@ -18,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mschlappa/heatronic-proxy/internal/control"
 	"github.com/mschlappa/heatronic-proxy/internal/ht"
 )
 
@@ -124,7 +125,7 @@ func TestLive(t *testing.T) {
 	ctx, stop := context.WithTimeout(context.Background(), 4*time.Second)
 	defer stop()
 	done := make(chan error, 1)
-	go func() { done <- serve(ctx, p, rx, ctrl, key, "") }()
+	go func() { done <- serve(ctx, p, rx, ctrl, key, control.Config{}) }()
 	probe(t, ctrl[0], key, "WAIT_BUS")
 	// Die Geräteliste kommt stückweise, noch bevor sich der erste Leser
 	// anmeldet. Die Bereitschaft muss sie trotzdem berücksichtigen.
@@ -184,7 +185,7 @@ func TestUARTEOFRestartsService(t *testing.T) {
 	pr, pw := io.Pipe()
 	p := &dummyPort{PipeReader: pr}
 	pw.Close()
-	if err := serve(context.Background(), p, rx, nil, nil, ""); !errors.Is(err, io.ErrUnexpectedEOF) {
+	if err := serve(context.Background(), p, rx, nil, nil, control.Config{}); !errors.Is(err, io.ErrUnexpectedEOF) {
 		t.Fatal(err)
 	}
 }

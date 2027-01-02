@@ -26,7 +26,7 @@ Falls eine Zieldatei oder der Ordner `heatronic-proxy` bereits existiert, bricht
 
 ### Manueller Download
 
-Du kannst auch [das passende Paket und SHA256SUMS](https://github.com/mschlappa/heatronic-proxy/releases/tag/v0.1.3) selbst herunterladen. Wähle die Zeile für dein Betriebssystem und die Ausgabe von `uname -m`.
+Du kannst auch [das passende Paket und SHA256SUMS](https://github.com/mschlappa/heatronic-proxy/releases/tag/v0.2.0) selbst herunterladen. Wähle die Zeile für dein Betriebssystem und die Ausgabe von `uname -m`.
 
 | Ausgabe von `uname -m` | Paket | Typischer Einsatz |
 | --- | --- | --- |

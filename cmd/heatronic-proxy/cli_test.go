@@ -13,12 +13,18 @@ func TestOptions(t *testing.T) {
 		{listen: local}, {listen: local, demo: true}, {listen: local, check: true},
 		{listen: lan}, {listen: local, keyFile: "k"}, {listen: lan, keyFile: "k"},
 		{listen: lan, keyFile: "k", client: client},
+		{listen: local, keyFile: "k", clockZone: "Europe/Berlin"},
+		{listen: local, keyFile: "k", clockZone: "Europe/Berlin", autoClock: true},
 	} {
 		if err := o.validate(); err != nil {
 			t.Errorf("%v: %v", o, err)
 		}
 	}
 	for _, o := range []options{
+		{listen: local, clockZone: "Europe/Berlin"}, {listen: local, keyFile: "k", clockZone: "Local"},
+		{listen: local, demo: true, clockZone: "Europe/Berlin"}, {listen: local, check: true, clockZone: "UTC"},
+		{listen: local, autoClock: true}, {listen: local, keyFile: "k", autoClock: true},
+		{listen: local, clockZone: "Europe/Berlin", autoClock: true},
 		{listen: "0.0.0.0"}, {listen: "::"}, {listen: "host"}, {listen: "203.0.113.1"},
 		{listen: lan, demo: true}, {listen: local, demo: true, check: true},
 		{listen: local, demo: true, keyFile: "k"}, {listen: local, check: true, keyFile: "k"},

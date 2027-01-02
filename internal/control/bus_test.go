@@ -1,4 +1,4 @@
-package wws
+package control
 
 import (
 	"context"
@@ -32,6 +32,11 @@ type rig struct {
 
 func setup(t *testing.T, replies ...string) *rig {
 	t.Helper()
+	return setupConfig(t, Config{}, replies...)
+}
+
+func setupConfig(t *testing.T, cfg Config, replies ...string) *rig {
+	t.Helper()
 	r := &rig{replies: replies}
 	b, err := New(make([]byte, 32), func(p []byte) error {
 		r.sent = append(r.sent, string(p))
@@ -46,7 +51,7 @@ func setup(t *testing.T, replies ...string) *rig {
 			r.replies = r.replies[1:]
 		}
 		return nil
-	}, "")
+	}, cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -234,7 +239,7 @@ func TestDeadline(t *testing.T) {
 }
 
 func TestConcurrentControlAndUART(t *testing.T) {
-	r := setup(t)
+	r := clockRig(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
 	written := make(chan string, 1)
@@ -262,7 +267,7 @@ func TestConcurrentControlAndUART(t *testing.T) {
 		case result := <-done:
 			t.Fatalf("unexpected early result %s", result)
 		}
-		if r.request(ctx, "STATUS") != "BUSY" || r.request(ctx, "START") != "BUSY" || r.request(ctx, "PROBE") != "READY" {
+		if r.request(ctx, "CLOCK_SYNC") != "BUSY" || r.request(ctx, "STATUS") != "BUSY" || r.request(ctx, "START") != "BUSY" || r.request(ctx, "PROBE") != "READY" {
 			t.Fatal("parallel request during START")
 		}
 		for _, b := range []byte(pair.reply) {

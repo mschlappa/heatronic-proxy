@@ -1,4 +1,4 @@
-package wws
+package control
 
 import (
 	"bufio"
@@ -27,11 +27,11 @@ func TestPermissions(t *testing.T) {
 		}
 	}
 	for _, n := range []int{0, 31, 33} {
-		if _, err := New(make([]byte, n), func([]byte) error { return nil }, ""); err == nil {
+		if _, err := New(make([]byte, n), func([]byte) error { return nil }, Config{}); err == nil {
 			t.Errorf("%d-byte key accepted", n)
 		}
 	}
-	if _, err := New(make([]byte, 32), nil, ""); err == nil {
+	if _, err := New(make([]byte, 32), nil, Config{}); err == nil {
 		t.Error("allowed missing sender")
 	}
 }
@@ -43,7 +43,7 @@ func sign(key []byte, text string) string {
 }
 
 func TestControlChannel(t *testing.T) {
-	r := setup(t, auto, auto, success)
+	r := clockRig(t, auto, auto, success, identity, slow, identity, slow, taken+announced)
 	ln, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -94,6 +94,9 @@ func TestControlChannel(t *testing.T) {
 	call("STATUS", "AUTO", nil)
 	previous := call("START", "CONFIRMED", nil)
 	call("START", "", func(string) string { return previous })
+	call("CLOCK_SYNC", "", func(line string) string { return strings.Replace(line, "CLOCK_SYNC", "CLOCK_CHECK", 1) })
+	call("CLOCK_CHECK", "CLOCK_SLOW_180S", nil)
+	call("CLOCK_SYNC", "CLOCK_CONFIRMED", nil)
 	cancel()
 	if err := <-done; err != nil {
 		t.Fatal(err)
@@ -102,7 +105,9 @@ func TestControlChannel(t *testing.T) {
 	// Die Prüfsummen des Pitiny gehören jeweils zum Vergleich.
 	const preflight = "233f4d0000ce233f430100f4233f430200f2232153110690ff001900d3ba"
 	const start = "232153110710ff000015ffffdd"
-	if hex.EncodeToString([]byte(strings.Join(r.sent, ""))) != preflight+preflight+start {
+	const clockRead = "233f4d0000ce233f430100f4233f430200f223215311049002000ab0232153110490060008a2"
+	const clockWrite = "232153110b1006001c020c1d22380200ad"
+	if hex.EncodeToString([]byte(strings.Join(r.sent, ""))) != preflight+preflight+start+clockRead+clockRead+clockWrite {
 		t.Fatalf("unexpected UART packets %x", r.sent)
 	}
 }

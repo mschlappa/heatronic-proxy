@@ -5,8 +5,8 @@ set -eu
 
 # Version und SHA-256 der veröffentlichten Prüfsummenliste gehören zusammen.
 # So würde auch eine nachträglich ausgetauschte Liste auffallen.
-version=v0.1.3
-sums_hash=2ea11fb05340cf82307551ff6360747c48f135ca08301b0acc130abb42c9f668
+version=v0.2.0
+sums_hash=d768eeb4c5aaa61c2ae60b1b840e8aa1e59ed2a50722e536febd200b7c777f48
 base="https://github.com/mschlappa/heatronic-proxy/releases/download/$version"
 
 # Meldungen auf Deutsch oder Englisch, je nach Sprache des Terminals.

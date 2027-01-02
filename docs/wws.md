@@ -1,6 +1,6 @@
-# Warmwasser sofort mit dem FW100
+# FW100 bedienen – Warmwasser sofort und Uhrabgleich
 
-[Übersicht](../README.md) · [English](wws.en.md)
+[Übersicht](../README.md) · [English](wws.en.md) · [Uhr prüfen und stellen](#uhr-des-fw100) · [Automatischer Uhrabgleich](#automatischer-uhrabgleich)
 
 **Experimentelle Funktion.** Für eine reine Anzeige genügt der [Lesebetrieb](installation.md). Dieser Abschnitt gilt für einen FW100 mit Warmwasserspeicher und einer bereits für das Senden eingerichteten Pitiny. Andere Regler, Betriebsarten und Busadressen sind nicht geprüft.
 
@@ -52,4 +52,40 @@ Für Start und Wiederholungen verlangt der Proxy Speicherautomatik (`00`) und De
 
 `-listen` allein öffnet nur den Datenkanal im LAN. Erst mit `-wws-key`, `-listen` und `-wws-client` zusammen akzeptiert Port 8089 zusätzlich genau eine konfigurierte private Client-IP. `STATUS` bleibt lokal. Der Kanal authentifiziert Aufträge und Antworten, verschlüsselt aber keine Inhalte. Siehe [Protokoll](development.md#control-protocol) und [Sicherheit](../SECURITY.md).
 
-Zum Deaktivieren beende den Proxy nach Abschluss des Auftrags und starte ihn ohne `-wws-key` und `-wws-client` neu. Dies beendet keine bereits vom Regler übernommene Speicherladung.
+Zum Deaktivieren beende den Proxy nach Abschluss des Auftrags und starte ihn ohne `-wws-key`, `-wws-client`, `-clock-sync-zone` und `-clock-auto` neu. Dies beendet keine bereits vom Regler übernommene Speicherladung.
+
+## Uhr des FW100
+
+**Experimentell.** Der FW100 führt die Uhr für seine Zeitprogramme. Eine Korrektur kann einen Schaltzeitpunkt überspringen oder wiederholen. Wähle dafür einen Zeitpunkt fern von Heizungs-, Warmwasser- und Zirkulationswechseln. Die Gangkorrektur im Menü bleibt unverändert.
+
+Diese Funktion ist im bisherigen WW-Sofort-Betrieb gesperrt. Erst die zusätzliche Startoption `-clock-sync-zone Europe/Berlin` beim vorhandenen Proxy erlaubt beide Uhraufträge. Wähle die Zeitzone des Reglers. Der Schlüssel aus der [lokalen Einrichtung](#lokal-freischalten) ist erforderlich und schaltet auch WW-Sofort frei. Beide Uhraufträge sind auf `127.0.0.1` beschränkt. Der [automatische Abgleich](#automatischer-uhrabgleich) bleibt dabei aus.
+
+Mit diesem Befehl fragt der Proxy die Kennung und Uhrzeit direkt ab. Er stellt die Uhr dabei nicht um.
+
+```sh
+python3 examples/wws.py wws-local/control.key --clock-check
+```
+
+Bei `CLOCK_SLOW_180S` liegt die gemeldete Zeit drei Minuten zurück, bei `CLOCK_FAST_60S` eine Minute voraus. Der FW100 kann auf direkte Anfragen einen älteren Wert liefern. Für genaue Vergleiche eignen sich seine regelmäßigen Zeitmeldungen. Unter zehn Sekunden Abweichung meldet der Proxy `CLOCK_OK` und lässt die Uhr unverändert.
+
+Für eine einmalige Korrektur zeigt `--clock-sync` erst den Vergleich an. Nur die Eingabe von `SYNC` erlaubt dem Beispielprogramm, den Auftrag abzuschicken. Der Proxy prüft alle Voraussetzungen erneut und verwendet die eigene Rechnerzeit.
+
+```sh
+python3 examples/wws.py wws-local/control.key --clock-sync
+```
+
+- Erforderlich sind die FW100-Kennung 105, ein synchronisierter Linux-Rechner, ein gültiger Wochentag und dasselbe Datum. Bei mehr als zehn Minuten Abweichung sowie im Bereich von zehn Minuten um Mitternacht und die Zeitumstellung ist die Korrektur gesperrt.
+- `CLOCK_UNSYNCED` weist auf den Zeitdienst oder die fehlende Abfrage des Kernelstatus hin. `CLOCK_BLOCKED` bedeutet, dass Zeit oder Kalender die Prüfung nicht bestanden haben.
+- Nach dem Stellen wartet der Proxy bis zu 3,8 Sekunden auf beide Quittungen und die anschließende Zeitmeldung des FW100 an alle Teilnehmer. Weicht die gemeldete Zeit höchstens fünf Sekunden von der Rechnerzeit ab, meldet er `CLOCK_CONFIRMED`. Eine weitere Leseanfrage entfällt. `CLOCK_REJECTED` bedeutet Ablehnung am Bus. Bei `CLOCK_UNCONFIRMED` oder Verbindungsabbruch zuerst am FW100 nachsehen. Der Proxy wiederholt den Stellbefehl nie.
+
+### Automatischer Uhrabgleich
+
+**Standardmäßig aus.** Für den automatischen Abgleich ergänze beim bestehenden Proxy mit `-wws-key` und `-clock-sync-zone Europe/Berlin` die Option `-clock-auto`. Zum Abschalten entferne nur diese Option und starte den Proxy neu. Die manuelle Bedienung bleibt erhalten. Der Proxy kennt die programmierten Schaltzeiten nicht. Auch eine automatische Korrektur kann einen Schaltpunkt überspringen oder wiederholen.
+
+1. Der FW100 sendet seine Uhrzeit ungefähr einmal pro Minute an alle Busteilnehmer. Zwei aufeinanderfolgende Meldungen müssen jeweils **mehr als 15 Sekunden** vorgehen oder beide mehr als 15 Sekunden nachgehen. Genau 15 Sekunden reichen nicht. Die Schwelle ist fest.
+2. Bei einer Lücke, einer ungültigen Zeit oder einem Richtungswechsel beginnt die Zählung neu. Die Automatik verwendet ausschließlich Rundmeldungen. Eine direkte Zeitabfrage kann einen älteren Wert enthalten.
+3. Der Proxy prüft Adapter, Reglerkennung und Zeitquelle. Bei freiem Bus und bestandenen Prüfungen stellt er die Uhr einmal auf die aktuelle Ortszeit des Rechners. Für die Bestätigung gelten die beiden Quittungen und die Grenze von fünf Sekunden wie beim manuellen Stellen.
+
+Im Dienstprotokoll steht `FW100 CLOCK_AUTO` mit dem Ergebnis. Bleibt die Antwort bei der Vorprüfung aus, wartet der Proxy zehn Minuten, bevor er wieder Meldungen zählt. Bei einer fremden Reglerkennung pausiert die Automatik. In beiden Fällen wurde die Uhr noch nicht gestellt.
+
+Bei `CLOCK_UNCONFIRMED` oder `CLOCK_REJECTED` bleibt die Automatik auch bei weiteren Abweichungen gesperrt. Prüfe zuerst die Uhr am Regler. Ein bestätigter manueller Stellvorgang gibt die Automatik wieder frei. Eine reine Abfrage oder `CLOCK_OK` genügt dafür nicht. Die Sperre liegt im RAM. Nach einem Neustart des Proxys beginnt die Zählung neu.
