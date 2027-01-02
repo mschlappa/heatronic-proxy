@@ -4,9 +4,29 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 )
 
 const hcQuery = "\x23\x21\x53\x11\x06\x90\xff\x00\x19\x00\x65\x0c"
+
+func TestSettingsTimeBudget(t *testing.T) {
+	// Mit den echten Antwortfristen rechnen. Die Simulation verkürzt sie.
+	// Pro Byte planen wir die 7 ms Pause am UART plus Zeit für die Übertragung ein.
+	const perByte = 10 * time.Millisecond
+	base := afterListPause + normalDelays.read + time.Duration(len(readIdentity))*perByte
+	for _, check := range checks {
+		base += normalDelays.adapter + time.Duration(len(check.ask))*perByte
+	}
+	for op, parts := range settings {
+		budget := base
+		for _, p := range parts {
+			budget += normalDelays.read + time.Duration(len(p.query))*perByte
+		}
+		if budget >= requestTimeout {
+			t.Errorf("%s needs %v of %v, split the query", op, budget, requestTimeout)
+		}
+	}
+}
 
 func TestSettingsHC1(t *testing.T) {
 	header := "\x90\x0d\xff\x00\x00\x65"

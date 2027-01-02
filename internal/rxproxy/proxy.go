@@ -77,10 +77,16 @@ func (h *hub) serve(c net.Conn) {
 		h.rejected.Add(1)
 		return
 	}
+	writeFailed := false
 	defer func() {
 		h.mu.Lock()
 		if h.links[id] == client {
 			h.links[id] = nil
+			// Bei voller Warteschlange hat flushLocked den Leser bereits
+			// entfernt und gezählt. Der Platz kann sogar neu vergeben sein.
+			if writeFailed {
+				h.dropped.Add(1)
+			}
 		}
 		h.mu.Unlock()
 	}()
@@ -118,7 +124,7 @@ func (h *hub) serve(c net.Conn) {
 			}
 			c.SetWriteDeadline(time.Now().Add(2 * time.Second))
 			if n, err := c.Write(b); err != nil || n != len(b) {
-				h.dropped.Add(1)
+				writeFailed = true
 				return
 			}
 		}

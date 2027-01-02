@@ -16,6 +16,9 @@ const (
 	askAddress = "\x23\x3f\x43\x02\x00\xf2"
 	listing    = "\x88\x00\x07\x00"
 	maxData    = 4096
+
+	requestTimeout = 32 * time.Second
+	afterListPause = 2 * time.Second
 )
 
 // Vor einer aktiven Abfrage müssen Gerätetyp, Betriebsmodus und Busadresse
@@ -199,7 +202,7 @@ func (b *Bus) withBus(parent context.Context, op string, run func(context.Contex
 	b.current = op
 	defer func() { b.current = ""; b.busy.Unlock() }()
 	// Clients sollten mindestens 35 Sekunden auf die Antwort warten.
-	ctx, cancel := context.WithTimeout(parent, 32*time.Second)
+	ctx, cancel := context.WithTimeout(parent, requestTimeout)
 	defer cancel()
 	b.mu.Lock()
 	if !b.ready() {
@@ -208,7 +211,7 @@ func (b *Bus) withBus(parent context.Context, op string, run func(context.Contex
 	}
 	// Direkt nach der Geräteliste sendet der Kessel mehrere Nachrichten
 	// hintereinander. Wir lassen diesen Block zuerst vorbeilaufen.
-	pause := 2*time.Second - time.Since(b.lastList)
+	pause := afterListPause - time.Since(b.lastList)
 	b.data = make([]byte, 0, maxData)
 	b.mu.Unlock()
 	defer func() { b.mu.Lock(); b.data = nil; b.mu.Unlock() }()

@@ -7,7 +7,8 @@ The binary uses the Go standard library. The source targets Go 1.24 or newer. Te
 ```sh
 go vet ./...
 go test -race -count=1 ./...
-python3 scripts/release.py v0.3.0
+python3 -B -m unittest discover -s examples
+python3 scripts/release.py v0.3.1
 ```
 
 The race detector requires a supported platform and C toolchain. The release script uses Python 3 and Go. It builds Linux packages for ARMv6, ARMv7, ARM64 and AMD64 and macOS demo packages for Apple silicon and Intel. It writes allowlisted files and checksums to `dist/`. Archive metadata excludes local usernames and timestamps. Each archive includes `LICENSE`, `GO-LICENSE` from the build toolchain and [THIRD-PARTY-NOTICES.txt](../THIRD-PARTY-NOTICES.txt) for additional Go runtime notices. When changing the Go version or adding a target, check the runtime source headers against that file before publishing.
@@ -36,9 +37,11 @@ Let `C` be the full first line without LF. Compute the request tag as lowercase 
 
 `PROBE` is passive. `STATUS` sends a mode query and is local only. `START` requests a charge when the controller permits it. Allow 40 seconds for the reply. A missing reply leaves the result unknown. The protocol has no raw transmit operation.
 
-Local-only `READ_HC1`, `READ_DHW_WEEK` and `READ_CIRC_WEEK` return `DATA_` plus 42 or 168 uppercase hexadecimal digits. A signed weekly reply takes 239 bytes including the newline. Allow 256 bytes for response lines. The request size limit is unchanged. See [settings](wws.en.md#read-stored-settings-locally).
+Local-only `READ_HC1`, `READ_DHW_WEEK` and `READ_CIRC_WEEK` return `DATA_` plus 42 or 168 uppercase hexadecimal digits. A signed weekly reply takes 239 bytes including the newline. The [example client](../examples/wws.py) accepts up to 512 bytes per reply line, including the signature and newline. The request size limit is unchanged. See [settings](wws.en.md#read-stored-settings-locally).
 
 ## Adding an operation
+
+For a fixed settings query, add the parts to [settings.go](../internal/control/settings.go). [TestSettingsTimeBudget](../internal/control/settings_test.go) checks the 32-second transaction limit using the initial pause, adapter checks, controller identification, each part’s reply timeout and an allowance of 10 ms per transmitted byte. Split longer queries so that other operations can use the bus between requests.
 
 Keep the wire greeting and existing responses stable. Add the operation and its exact allowed packets to [commands.go](../internal/control/commands.go). Put its preconditions, encoding and confirmation in a separate file alongside [wws.go](../internal/control/wws.go) and [clock.go](../internal/control/clock.go). Reuse the same bus and `exchange`. Keep retries specific to the operation. Test exact transmitted bytes, access restrictions, failures and concurrency with the other operations. No handler accepts raw bytes from a client.
 

@@ -30,7 +30,8 @@ def request(key, operation):
                 raise SystemExit("Unexpected handshake")
             signed = hello[:-1] + b" " + operation
             sock.sendall(operation + b" " + tag(signed) + b"\n")
-            response = stream.readline(256)
+            # Bound the entire line, including the signature and newline.
+            response = stream.readline(512)
             if not re.fullmatch(rb"[A-Z0-9_]+ [0-9a-f]{64}\n", response):
                 raise SystemExit("No valid response. Check the controller before retrying.")
             result, mac = response[:-1].split()

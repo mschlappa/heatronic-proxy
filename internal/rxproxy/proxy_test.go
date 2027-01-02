@@ -215,3 +215,58 @@ func TestSlowClientIsolated(t *testing.T) {
 		}
 	}
 }
+
+// Nach der einstelligen Anmeldung das erste Schreiben der Nutzdaten melden.
+// So können wir die Warteschlange gezielt während dieses Schreibens füllen.
+type blockedReader struct {
+	net.Conn
+	writing chan struct{}
+}
+
+func (c blockedReader) Write(p []byte) (int, error) {
+	if len(p) > 1 {
+		close(c.writing)
+	}
+	return c.Conn.Write(p)
+}
+
+func TestCountDroppedReaderOnce(t *testing.T) {
+	for _, cause := range []string{"write error", "queue overflow"} {
+		t.Run(cause, func(t *testing.T) {
+			h := &hub{}
+			a, b := net.Pipe()
+			defer b.Close()
+			b.SetDeadline(time.Now().Add(2 * time.Second))
+			writing := make(chan struct{})
+			h.wg.Add(1)
+			go h.serve(blockedReader{a, writing})
+			if _, err := io.WriteString(b, "RX"); err != nil {
+				t.Fatal(err)
+			}
+			var id [1]byte
+			if _, err := io.ReadFull(b, id[:]); err != nil || id[0] != '1' {
+				t.Fatal(id, err)
+			}
+			h.collect(make([]byte, readSize))
+			select {
+			case <-writing:
+			case <-time.After(2 * time.Second):
+				t.Fatal("reader never received a write")
+			}
+			if cause == "write error" {
+				b.Close()
+			} else {
+				h.mu.Lock()
+				for range cap(h.links[0].queue) + 1 {
+					h.batch = []byte{1}
+					h.flushLocked()
+				}
+				h.mu.Unlock()
+			}
+			h.wg.Wait()
+			if got := h.dropped.Load(); got != 1 {
+				t.Fatalf("one reader, counted %d drops", got)
+			}
+		})
+	}
+}
