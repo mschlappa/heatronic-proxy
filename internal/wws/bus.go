@@ -139,10 +139,16 @@ func latest(data []byte, onlyDirect bool) []byte {
 	return nil
 }
 
+// 0x01D3: Speicherautomatik, WW-Absenkung in 0,1 K, Desinfektionsstatus.
+// Der FW100 erlaubt bis zu 20 K Absenkung. 00 32 00 bedeutet daher
+// Automatik mit 5,0 K Absenkung. Nur Status 00 erlaubt einen Start.
+func storageAuto(mode []byte) bool {
+	return len(mode) == 3 && mode[0] == 0 && mode[1] <= 200 && mode[2] == 0
+}
+
 // Eine Wiederholung braucht stärkere Belege als die Anzeige der Betriebsart.
 // Der Pitiny muss genau einen Start angenommen haben. Bei Busquittung,
 // Warmwasservorgabe, beschädigter oder abweichender Betriebsart brechen wir ab.
-// Die drei Nullbytes sind die beobachtete Antwort für Speicherautomatik.
 func retryAllowed(data []byte) bool {
 	if len(data) >= maxData || bytes.Count(data, []byte(ack)) != 1 {
 		return false
@@ -159,7 +165,7 @@ func retryAllowed(data []byte) bool {
 				break
 			}
 			f := rest[i:]
-			if len(f) < 11 || !valid(f[:11]) || string(f[6:9]) != "\x00\x00\x00" {
+			if len(f) < 11 || !valid(f[:11]) || !storageAuto(f[6:9]) {
 				return false
 			}
 			rest = f[1:]
@@ -168,8 +174,8 @@ func retryAllowed(data []byte) bool {
 	return latest(data, true) != nil
 }
 
-// 08 bezeichnet „Warmwasser sofort“. Der dritte Wert 01 gehört zu einer
-// anderen Betriebsvariante, die wir für diese Anlage ausschließen.
+// 08 bezeichnet „Warmwasser sofort“. Der dritte Wert 01 bedeutet,
+// dass eine thermische Desinfektion läuft.
 func active(mode []byte) bool { return mode != nil && mode[0] == 8 && mode[2] != 1 }
 
 func confirmed(data []byte) bool {
@@ -292,13 +298,14 @@ func (b *Bus) request(parent context.Context, op string) string {
 	}
 	b.mu.Lock()
 	mode, last := latest(b.data, true), latest(b.data, false)
-	if len(b.data) >= maxData || mode == nil || mode[2] == 1 || !bytes.Equal(mode, last) {
+	// Beim Wechsel des Zeitfensters kann sich die Absenkung zwischen
+	// Direktantwort und Rundmeldung ändern. Beide müssen dann Automatik sein.
+	agree := bytes.Equal(mode, last) || (storageAuto(mode) && storageAuto(last))
+	if len(b.data) >= maxData || mode == nil || mode[2] == 1 || !agree {
 		b.mu.Unlock()
 		return "UNSAFE_MODE"
 	}
-	// Nur 00 00 00 ist für diesen Speicher als direkte Automatikantwort
-	// belegt. Andere Kombinationen dürfen auch den ersten Start nicht auslösen.
-	if op == "START" && mode[0] == 0 && string(mode) != "\x00\x00\x00" {
+	if op == "START" && mode[0] == 0 && !storageAuto(mode) {
 		b.mu.Unlock()
 		return "UNSAFE_MODE"
 	}

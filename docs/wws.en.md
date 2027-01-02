@@ -42,6 +42,12 @@ python3 examples/wws.py wws-local/control.key
 
 The proxy checks adapter type, transmit mode, address `0x0D` and a direct reply from the FW100 (`0x10`). A start requires the expected automatic mode response. If confirmation is missing after two seconds, it checks the mode again. At most three retries are permitted, each requiring fresh evidence. The proxy does not change setpoints or schedules.
 
+### Automatic cylinder mode with solar heating
+
+In [telegram 0x01D3](https://github.com/emsesp/EMS-ESP32/discussions/2860#discussioncomment-15395821), the first data byte is the operating mode. The second reports the hot water temperature reduction in tenths of a kelvin. The third reports the thermal disinfection status.
+
+For starts and retries, the proxy requires automatic cylinder mode (`00`) and disinfection status `00`. It accepts a reduction from 0 to 20 K as specified in the [FW100 manual, page 44](https://junkers-de-de.boschhc-documents.com/download/pdf/file/6720613411.pdf#page=44). For example, `00 32 00` means automatic mode with a 5.0 K reduction. The solar settings stay unchanged.
+
 ## Optional network access
 
 `-listen` alone only exposes the raw data stream. With `-wws-key`, `-listen` and `-wws-client` together, port 8089 also accepts one private client IP. `STATUS` remains local. The protocol authenticates requests and replies without encrypting their contents. See the [protocol](development.md#control-protocol) and [security notes](../SECURITY.md).

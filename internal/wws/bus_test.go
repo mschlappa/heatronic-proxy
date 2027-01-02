@@ -98,8 +98,11 @@ func TestPreflight(t *testing.T) {
 		{"START", frame(direct + "\x07\x00\x00"), "OTHER_MODE"},
 		{"START", frame(direct + "\x00\x00\x01"), "UNSAFE_MODE"},
 		{"START", frame(direct + "\x00\x00\x02"), "UNSAFE_MODE"},
-		{"START", frame(direct + "\x00\x01\x00"), "UNSAFE_MODE"},
-		{"START", frame(direct + "\x00\x32\x00"), "UNSAFE_MODE"},
+		{"START", frame(direct + "\x00\xc9\x00"), "UNSAFE_MODE"},
+		{"START", frame(direct + "\x00\xff\x00"), "UNSAFE_MODE"},
+		{"START", frame(direct + "\x00\x32\x01"), "UNSAFE_MODE"},
+		{"START", frame(direct + "\x00\x32\x02"), "UNSAFE_MODE"},
+		{"START", frame(direct + "\x07\x32\x00"), "OTHER_MODE"},
 		{"START", auto + boost, "UNSAFE_MODE"},
 	} {
 		r := setup(t, tc.reply)
@@ -108,6 +111,23 @@ func TestPreflight(t *testing.T) {
 	setup(t, boost, auto).check(t, "STATUS", "AUTO", askType, askMode, askAddress, readMode, readMode)
 	setup(t, boost, boost).check(t, "START", "NO_REPLY", askType, askMode, askAddress, readMode, readMode)
 	setup(t, "", auto, success).check(t, "START", "CONFIRMED", askType, askMode, askAddress, readMode, readMode, charge)
+}
+
+func TestSolarReduction(t *testing.T) {
+	// Vollständige FW100-Antwort mit 5,0 K Absenkung, einschließlich Prüfsumme.
+	const reduced = "\x90\x0d\xff\x00\x00\xd3\x00\x32\x00\x1c\x00"
+	setup(t, reduced, success).check(t, "START", "CONFIRMED",
+		askType, askMode, askAddress, readMode, charge)
+	setup(t, reduced+frame(broadcast+"\x00\x00\x00"), success).check(t, "START", "CONFIRMED",
+		askType, askMode, askAddress, readMode, charge)
+	setup(t, reduced+frame(broadcast+"\x00\x00\x01")).check(t, "START", "UNSAFE_MODE",
+		askType, askMode, askAddress, readMode)
+	// Eine andere zulässige Absenkung bei der Kontrolle bleibt Automatik.
+	for _, v := range []byte{0, 1, 47, 50, 51, 200} {
+		reply := frame(direct + string([]byte{0, v, 0}))
+		setup(t, reply, ack, reduced, success).check(t, "START", "CONFIRMED",
+			askType, askMode, askAddress, readMode, charge, readMode, charge)
+	}
 }
 
 func TestDelayedPreflight(t *testing.T) {
@@ -162,6 +182,8 @@ func TestRequireFreshAutoForEveryRetry(t *testing.T) {
 			{ack + "\x0d\x00\x00\x04\x00", auto}, {ack, "\x0d\x00\x00\x01\x00" + auto}, {ack + "\x90\x08\x35\x01", auto},
 			{ack + boost[:9], auto}, {ack, boost + auto}, {ack, auto[:9] + "\x00\x00"},
 			{ack, frame(direct + "\x01\x00\x00")}, {ack, frame(direct + "\x00\x00\x01")}, {ack, frame(direct + "\x08\x00\x01")},
+			{ack, frame(direct + "\x00\xc9\x00")}, {ack, frame(direct + "\x00\x32\x02")},
+			{ack, frame(broadcast+"\x00\x32\x01") + auto},
 		} {
 			r := setup(t, append(prior, auto, tc.first, tc.post)...)
 			r.check(t, "START", "START_UNCONFIRMED", append(packets, readMode)...)

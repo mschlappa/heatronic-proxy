@@ -42,6 +42,12 @@ python3 examples/wws.py wws-local/control.key
 
 Der Proxy prüft Adaptertyp, Sendemodus und Adresse `0x0D` sowie eine direkte Antwort des FW100 (`0x10`). Er erlaubt einen Start nur bei der erwarteten Automatikantwort. Bleibt die Bestätigung aus, prüft er nach zwei Sekunden erneut den Zustand. Höchstens drei Wiederholungen sind bei jeweils eindeutiger Rückmeldung möglich. Der Proxy ändert weder Solltemperatur noch Zeitprogramm.
 
+### Speicherautomatik mit Solarthermie
+
+Im [Telegramm 0x01D3](https://github.com/emsesp/EMS-ESP32/discussions/2860#discussioncomment-15395821) steht das erste Nutzbyte für die Betriebsart. Das zweite meldet die Absenkung der Warmwassertemperatur in Zehntelkelvin. Das dritte beschreibt den Status der thermischen Desinfektion.
+
+Für Start und Wiederholungen verlangt der Proxy Speicherautomatik (`00`) und Desinfektionsstatus `00`. Er akzeptiert die Absenkung im Bereich von 0 bis 20 K gemäß [FW100-Anleitung, Seite 44](https://junkers-de-de.boschhc-documents.com/download/pdf/file/6720613411.pdf#page=44). So bedeutet `00 32 00` Automatik mit 5,0 K Absenkung. Die Solareinstellung bleibt erhalten.
+
 ## Optionaler Netzwerkzugriff
 
 `-listen` allein öffnet nur den Datenkanal im LAN. Erst mit `-wws-key`, `-listen` und `-wws-client` zusammen akzeptiert Port 8089 zusätzlich genau eine konfigurierte private Client-IP. `STATUS` bleibt lokal. Der Kanal authentifiziert Aufträge und Antworten, verschlüsselt aber keine Inhalte. Siehe [Protokoll](development.md#control-protocol) und [Sicherheit](../SECURITY.md).
