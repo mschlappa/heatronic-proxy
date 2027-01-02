@@ -32,6 +32,11 @@ type rig struct {
 
 func setup(t *testing.T, replies ...string) *rig {
 	t.Helper()
+	return setupConfig(t, Config{}, replies...)
+}
+
+func setupConfig(t *testing.T, cfg Config, replies ...string) *rig {
+	t.Helper()
 	r := &rig{replies: replies}
 	b, err := New(make([]byte, 32), func(p []byte) error {
 		r.sent = append(r.sent, string(p))
@@ -46,7 +51,7 @@ func setup(t *testing.T, replies ...string) *rig {
 			r.replies = r.replies[1:]
 		}
 		return nil
-	}, Config{})
+	}, cfg)
 	if err != nil {
 		t.Fatal(err)
 	}

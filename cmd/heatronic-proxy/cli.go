@@ -25,7 +25,7 @@ var version = "dev"
 
 type options struct {
 	device, listen, keyFile, client, clockZone string
-	demo, check                                bool
+	demo, check, autoClock                     bool
 }
 
 func main() {
@@ -35,6 +35,7 @@ func main() {
 	flag.StringVar(&o.keyFile, "wws-key", "", "opt in to experimental FW100 control with a 32-byte key file")
 	flag.StringVar(&o.client, "wws-client", "", "allow one private IPv4 control client in addition to loopback")
 	flag.StringVar(&o.clockZone, "clock-sync-zone", "", "opt in to local manual FW100 clock checks and adjustments (IANA zone, e.g. Europe/Berlin, requires -wws-key)")
+	flag.BoolVar(&o.autoClock, "clock-auto", false, "enable automatic FW100 clock adjustment from two time broadcasts (requires -clock-sync-zone)")
 	flag.BoolVar(&o.demo, "demo", false, "serve synthetic bytes on loopback without accessing any serial device")
 	flag.BoolVar(&o.check, "check", false, "check the running local RX service once, without opening a device")
 	showVersion := flag.Bool("version", false, "print version and exit")
@@ -71,6 +72,9 @@ func (o options) validate() error {
 	if o.listen != local && !privateIPv4(o.listen) {
 		return errors.New("-listen requires 127.0.0.1 or a private IPv4 address")
 	}
+	if o.autoClock && o.clockZone == "" {
+		return errors.New("-clock-auto requires -clock-sync-zone")
+	}
 	if o.clockZone != "" && (o.keyFile == "" || o.clockZone == "Local") {
 		return errors.New("-clock-sync-zone requires -wws-key and an explicit time zone")
 	}
@@ -87,7 +91,7 @@ func run(ctx context.Context, o options) error {
 	if o.check {
 		return checkRX(local + ":8088")
 	}
-	cfg := control.Config{Client: o.client}
+	cfg := control.Config{Client: o.client, AutoClock: o.autoClock}
 	if o.clockZone != "" {
 		zone, err := time.LoadLocation(o.clockZone)
 		if err != nil {
@@ -135,7 +139,7 @@ func run(ctx context.Context, o options) error {
 	}
 	log.Printf("Pitiny %s, 19200 8N1, RX %v:8088, WW-Sofort enabled=%t", o.device, hosts, key != nil)
 	if cfg.Clock != nil {
-		log.Printf("FW100 manual clock control enabled on loopback, zone=%s", o.clockZone)
+		log.Printf("FW100 manual clock control enabled on loopback, zone=%s, automatic=%t", o.clockZone, o.autoClock)
 	}
 	return serve(ctx, p, rx, ctrl, key, cfg)
 }

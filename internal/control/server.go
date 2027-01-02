@@ -21,18 +21,26 @@ import (
 // Config gilt für alle Steuerverbindungen. Ohne Clock bleiben beide
 // Uhraufträge gesperrt. Eine nicht synchronisierte Uhr liefert die Nullzeit.
 type Config struct {
-	Client string
-	Clock  func() time.Time
+	Client    string
+	Clock     func() time.Time
+	AutoClock bool
 }
 
 func New(key []byte, send func([]byte) error, cfg Config) (*Bus, error) {
 	if len(key) != 32 || send == nil {
 		return nil, errors.New("Steuerung benötigt 32 Schlüsselbytes und einen seriellen Sender")
 	}
-	return &Bus{
+	b := &Bus{
 		client: cfg.Client, clock: cfg.Clock, key: [32]byte(key), send: send,
 		changed: make(chan struct{}, 1), slots: make(chan struct{}, 4), delays: normalDelays,
-	}, nil
+	}
+	if cfg.AutoClock {
+		if cfg.Clock == nil {
+			return nil, errors.New("Uhrautomatik benötigt eine Zeitquelle")
+		}
+		b.auto = &clockWatch{wake: make(chan struct{}, 1)}
+	}
+	return b, nil
 }
 
 // Serve nimmt Verbindungen an. Maximal vier dürfen gleichzeitig die

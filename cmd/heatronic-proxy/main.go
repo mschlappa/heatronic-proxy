@@ -74,6 +74,10 @@ func serve(parent context.Context, p port, rx, ctrl []net.Listener, key []byte, 
 			return err
 		}
 		src.bus = bus
+		if cfg.AutoClock {
+			servers.Add(1)
+			go func() { defer servers.Done(); bus.RunAutoClock(ctx) }()
+		}
 		for _, ln := range ctrl {
 			servers.Add(1)
 			go func() {

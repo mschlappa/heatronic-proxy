@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"log"
 	"time"
 
 	"github.com/mschlappa/heatronic-proxy/internal/ht"
@@ -13,14 +14,15 @@ import (
 // direkt nach seiner Kennung und nach Typ 0x06. Beide Abfragen haben
 // vier Nutzbytes für die Pitiny, der Stellbefehl hat elf.
 const (
-	readIdentity  = "\x23\x21\x53\x11\x04\x90\x02\x00\x0a\xb0"
-	readClock     = "\x23\x21\x53\x11\x04\x90\x06\x00\x08\xa2"
-	setClockHead  = "\x23\x21\x53\x11\x0b\x10\x06\x00"
-	readAck4      = "\x23\x21\x73\x04\x00\xce"
-	setClockAck   = "\x23\x21\x73\x0b\x00\xd0"
-	busAccepted   = "\x0d\x00\x00\x01\x00"
-	busRejected   = "\x0d\x00\x00\x04\x00"
-	maxAdjustment = 10 * time.Minute
+	readIdentity   = "\x23\x21\x53\x11\x04\x90\x02\x00\x0a\xb0"
+	clockBroadcast = "\x90\x00\x06\x00"
+	readClock      = "\x23\x21\x53\x11\x04\x90\x06\x00\x08\xa2"
+	setClockHead   = "\x23\x21\x53\x11\x0b\x10\x06\x00"
+	readAck4       = "\x23\x21\x73\x04\x00\xce"
+	setClockAck    = "\x23\x21\x73\x0b\x00\xd0"
+	busAccepted    = "\x0d\x00\x00\x01\x00"
+	busRejected    = "\x0d\x00\x00\x04\x00"
+	maxAdjustment  = 10 * time.Minute
 	// Abstand zwischen beiden Grenzen verhindert eine scheinbare
 	// Korrektur allein durch Antwortlaufzeit und Sekundenrundung.
 	minAdjustment = 10 * time.Second
@@ -116,7 +118,7 @@ func clockReceipt(d []byte) (reported time.Time, rejected bool) {
 		return time.Time{}, true
 	}
 	rest = rest[bytes.Index(rest, []byte(busAccepted))+len(busAccepted):]
-	i = bytes.Index(rest, []byte("\x90\x00\x06\x00"))
+	i = bytes.Index(rest, []byte(clockBroadcast))
 	if i < 0 || len(rest)-i < 14 || !valid(rest[i:i+14]) {
 		return time.Time{}, false
 	}
@@ -130,6 +132,11 @@ func (b *Bus) controllerClock(ctx context.Context, op string) string {
 	}
 	if id[0] != 105 {
 		return "UNSUPPORTED_CONTROLLER"
+	}
+	if op == "CLOCK_AUTO" {
+		// Die Direktantwort kann veraltet sein. Nur die beiden
+		// Rundmeldungen entscheiden, ob die Uhr gestellt werden soll.
+		return b.adjustClock(ctx, b.clock())
 	}
 	const reply = "\x90\x0d\x06\x00"
 	data, result := b.readDirect(ctx, readClock, reply, 8)
@@ -157,11 +164,47 @@ func (b *Bus) controllerClock(ctx context.Context, op string) string {
 		return "INVALID"
 	}
 
+	return b.adjustClock(ctx, now)
+}
+
+func (b *Bus) adjustClock(ctx context.Context, now time.Time) string {
+	w := b.auto
+	if w == nil {
+		return b.sendClock(ctx, now)
+	}
+	b.mu.Lock()
+	if b.current == "CLOCK_AUTO" && !w.ready(now) {
+		b.mu.Unlock()
+		return "CLOCK_BLOCKED"
+	}
+	wasPaused := w.paused
+	w.reset()
+	w.paused = true
+	b.mu.Unlock()
+
+	result := b.sendClock(ctx, now)
+	b.mu.Lock()
+	switch result {
+	case "CLOCK_CONFIRMED":
+		w.paused = false
+	case "BUS_NOT_READY":
+		// Vor dem ersten Byte abgebrochen. Eine ältere Sperre bleibt bestehen.
+		w.paused = wasPaused
+	}
+	paused := w.paused
+	b.mu.Unlock()
+	if paused && !wasPaused {
+		log.Print("FW100 clock automation paused until a confirmed manual adjustment or proxy restart")
+	}
+	return result
+}
+
+func (b *Bus) sendClock(ctx context.Context, now time.Time) string {
 	// Ein einziger Stellbefehl. Eine weitere Leseanfrage würde den
 	// Empfangspuffer leeren und könnte die Bestätigung verwerfen.
 	var reported time.Time
 	var rejected bool
-	result = b.exchange(ctx, clockPacket(now), b.delays.read, func(d []byte) bool {
+	result := b.exchange(ctx, clockPacket(now), b.delays.read, func(d []byte) bool {
 		reported, rejected = clockReceipt(d)
 		return rejected || !reported.IsZero()
 	})
@@ -174,7 +217,7 @@ func (b *Bus) controllerClock(ctx context.Context, op string) string {
 	if rejected {
 		return "CLOCK_REJECTED"
 	}
-	delta, ok = difference(b.clock(), reported)
+	delta, ok := difference(b.clock(), reported)
 	if !ok || delta.Abs() > tolerance {
 		return "CLOCK_UNCONFIRMED"
 	}

@@ -44,6 +44,12 @@ The opt-in [clock operations](wws.en.md#fw100-clock) take no arguments. The prox
 
 For Junkers type `0x06`, compare [Norbert's HT3 implementation](https://github.com/norberts1/hometop_HT3/blob/cf0073effe67d0381f19fc6106b17a5323d55dcb/HT3/sw/lib/ht_yanetcom.py#L306-L390) and [EMS-ESP32](https://github.com/emsesp/EMS-ESP32/blob/bbf112525b8f50a0efd6085294b6ea4fab03730d/src/devices/thermostat.cpp#L3419-L3426). Both use weekdays 1 through 7 starting Monday and send a zero final byte for Junkers. The simulated [clock tests](../internal/control/clock_test.go) cover the wire format, a leap day, summer time, time changes, ambiguous replies and missing acknowledgements.
 
+### Automatic clock adjustment
+
+`-clock-auto` starts one worker in the proxy, shared by all listeners. [The observer](../internal/control/auto_clock.go) scans the existing serial receive window for complete `90 00 06 00` broadcasts. It ignores direct clock replies and compares whole seconds. A gap of more than two seconds in overall serial traffic resets the pair. Both host and controller times must advance by 45 to 90 seconds between the two broadcasts to exclude repeated and missed minutes.
+
+The worker uses the same exclusive transaction as manual control. It rechecks the sample after the identity query and discards stale decisions. `CLOCK_AUTO` is an internal log label and cannot be requested over TCP. [Tests](../internal/control/auto_clock_test.go) advance a synthetic clock without waiting for real minutes.
+
 ## Contributing
 
 Use synthetic test data. Remove device identifiers, local addresses, keys and site logs from reports, tests and patches. Include the CPU architecture, software version and steps that reproduce the problem in demo mode when possible.

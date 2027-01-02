@@ -30,6 +30,8 @@ func (b *Bus) packetAllowed(pkt string) bool {
 	switch b.current {
 	case "START", "STATUS":
 		return pkt == readMode || (b.current == "START" && pkt == charge)
+	case "CLOCK_AUTO":
+		return b.auto != nil && (pkt == readIdentity || validAdjustment(pkt))
 	case "CLOCK_CHECK", "CLOCK_SYNC":
 		return b.clock != nil && (pkt == readIdentity || pkt == readClock ||
 			(b.current == "CLOCK_SYNC" && validAdjustment(pkt)))

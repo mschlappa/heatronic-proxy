@@ -49,7 +49,7 @@ The [installation guide](docs/installation.en.md) shows how to select the serial
 | Read raw bytes in your own program | [Short Python example](examples/read.py) via `python3 examples/read.py` |
 | Share data on a trusted LAN | [Network access](docs/installation.en.md#network) using `-listen` |
 | Request a one-time hot water charge on an FW100 | [Experimental control](docs/wws.en.md), disabled by default |
-| Compare or adjust the FW100 clock | [Local experiment](docs/wws.en.md#fw100-clock), separate opt-in |
+| Adjust the FW100 clock | [Manual](docs/wws.en.md#fw100-clock) or [automatic](docs/wws.en.md#automatic-clock-adjustment), each requires opt-in |
 
 **Defaults** – Only local clients can connect. The serial port opens read-only. The raw stream is unencrypted and has no password. Restrict access to trusted networks.
 

@@ -49,7 +49,7 @@ Die [Schritt-für-Schritt-Anleitung](docs/installation.md) erklärt, wie du unte
 | Rohdaten in ein eigenes Programm einlesen | [Kurzes Python-Beispiel](examples/read.py) mit `python3 examples/read.py` |
 | Messdaten im Heimnetz bereitstellen | [Netzwerkfreigabe](docs/installation.md#heimnetz) über `-listen` |
 | Warmwasser sofort mit einem FW100 anfordern | [Experimentelle Zusatzfunktion](docs/wws.md), standardmäßig deaktiviert |
-| Uhr des FW100 prüfen oder einmalig nachstellen | [Lokaler Versuch](docs/wws.md#uhr-des-fw100), gesonderte Freigabe |
+| Uhr des FW100 abgleichen | [Manuell](docs/wws.md#uhr-des-fw100) oder [automatisch](docs/wws.md#automatischer-uhrabgleich), jeweils gesondert aktivieren |
 
 **Grundeinstellung** – Nur der eigene Rechner erreicht den Proxy. Er öffnet den seriellen Anschluss nur zum Lesen. Der unverschlüsselte Empfangskanal hat keine Anmeldung mit Passwort. Gib ihn nur in einem vertrauenswürdigen Netz frei.
 

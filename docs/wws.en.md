@@ -52,13 +52,13 @@ For starts and retries, the proxy requires automatic cylinder mode (`00`) and di
 
 `-listen` alone only exposes the raw data stream. With `-wws-key`, `-listen` and `-wws-client` together, port 8089 also accepts one private client IP. `STATUS` remains local. The protocol authenticates requests and replies without encrypting their contents. See the [protocol](development.md#control-protocol) and [security notes](../SECURITY.md).
 
-To disable control, wait for the request to finish and restart the proxy without `-wws-key` and `-wws-client`. This will not cancel a charge already accepted by the controller.
+To disable control, wait for the request to finish and restart the proxy without `-wws-key`, `-wws-client`, `-clock-sync-zone` and `-clock-auto`. This will not cancel a charge already accepted by the controller.
 
 ## FW100 clock
 
 **Experimental.** Adjusting the FW100 clock may skip or repeat a scheduled change. Choose a time well away from heating, hot water or circulation transitions. Clock rate calibration stays unchanged.
 
-Existing hot water installations keep clock control disabled. Add `-clock-sync-zone Europe/Berlin` to the proxy startup options to enable both local clock operations, replacing the example with the controller's time zone. The [local control key](#local-opt-in) is required and also enables hot water control. Only connections from `127.0.0.1` can use the clock operations. There is no background synchronization.
+Existing hot water installations keep clock control disabled. Add `-clock-sync-zone Europe/Berlin` to the proxy startup options to enable both local clock operations, replacing the example with the controller's time zone. The [local control key](#local-opt-in) is required and also enables hot water control. Only connections from `127.0.0.1` can use the clock operations. [Automatic adjustment](#automatic-clock-adjustment) stays off by default.
 
 The following command queries the controller identity and time without changing either.
 
@@ -77,3 +77,15 @@ python3 examples/wws.py wws-local/control.key --clock-sync
 - The controller must report product ID 105, the same date and a valid weekday. The Linux clock must be synchronized. Corrections exceeding ten minutes are blocked, as are adjustments within ten minutes of midnight or a time zone transition.
 - `CLOCK_UNSYNCED` indicates a problem with time synchronization or the kernel status query. `CLOCK_BLOCKED` indicates a failed calendar or time check.
 - After sending the adjustment, the proxy waits up to 3.8 seconds for the adapter and bus acknowledgements followed by the FW100 time broadcast. It reports `CLOCK_CONFIRMED` if that time is within five seconds of the host clock. It sends no follow-up read request. `CLOCK_REJECTED` indicates rejection on the bus. If the connection drops or the result is `CLOCK_UNCONFIRMED`, check the physical controller. The proxy never retries an adjustment.
+
+### Automatic clock adjustment
+
+**Off by default.** To enable it, add `-clock-auto` to an existing proxy configured with `-wws-key` and `-clock-sync-zone Europe/Berlin`, using your controller's time zone. Remove just `-clock-auto` and restart the proxy to return to manual operation. The proxy does not know the schedule. An adjustment may skip or repeat a scheduled change.
+
+1. The FW100 broadcasts its time about once a minute. Two consecutive broadcasts must both be **more than 15 seconds** ahead or both more than 15 seconds behind. Exactly 15 seconds does not qualify. This threshold is fixed.
+2. A gap, invalid reading or change of direction resets the count. Only broadcasts count. Direct time replies can carry an older value.
+3. The proxy checks the adapter, controller identity and time source. With the bus available and checks passed, it sets the controller once to the host's current local time. Confirmation requires both acknowledgements and a fresh broadcast within five seconds of host time, as for manual adjustment.
+
+Look for `FW100 CLOCK_AUTO` in the service log. If a preflight query times out, the proxy waits ten minutes before counting fresh reports. An unsupported controller ID pauses automatic adjustment. In both cases the clock has not been set.
+
+After `CLOCK_UNCONFIRMED` or `CLOCK_REJECTED`, automatic adjustment stays paused even if the offset persists. Check the physical controller first. A confirmed manual adjustment releases the pause. A query or `CLOCK_OK` alone leaves it in place. The pause lives in RAM. Restarting the proxy starts the count from scratch.

@@ -38,6 +38,7 @@ var normalDelays = delays{
 type Bus struct {
 	client           string // Optionaler entfernter Steuerclient. Leer bedeutet nur lokal.
 	clock            func() time.Time
+	auto             *clockWatch
 	key              [32]byte
 	send             func([]byte) error
 	slots            chan struct{}
@@ -59,11 +60,20 @@ func (b *Bus) Feed(chunk []byte) {
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	previous := b.lastRX
 	b.lastRX = time.Now()
 	// Der Kessel meldet ungefähr einmal pro Minute eine 21 Byte lange Liste.
 	// Sie kann über zwei oder mehr Lesevorgänge verteilt sein. Die letzten
 	// 20 Bytes reichen, um jeden angefangenen Eintrag später zu vervollständigen.
+	start := max(0, len(b.window)-13)
+	if b.auto != nil && b.lastRX.Sub(previous) > 2*time.Second {
+		b.auto.reset()
+		start = len(b.window) // Keine Teilmeldung über eine RX-Lücke hinweg.
+	}
 	b.window = append(b.window, chunk...)
+	if b.auto != nil && !b.auto.paused {
+		b.watchClock(b.window[start:])
+	}
 	for rest := b.window; len(rest) >= 21; {
 		i := bytes.Index(rest, []byte(listing))
 		if i < 0 || len(rest)-i < 21 {
@@ -176,6 +186,11 @@ func (b *Bus) request(parent context.Context, op string) string {
 	if run == nil {
 		return "INVALID"
 	}
+	return b.withBus(parent, op, run)
+}
+
+// Auch die lokale Automatik verwendet dieselbe Sperre und Adapterprüfung.
+func (b *Bus) withBus(parent context.Context, op string, run func(context.Context, string) string) string {
 	// Ein zweiter Tastendruck während der Bearbeitung wird nicht vorgemerkt.
 	// Sobald der Auftrag endet, ist die Sperre wieder frei.
 	if !b.busy.TryLock() {
