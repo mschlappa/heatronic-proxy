@@ -11,8 +11,8 @@ import (
 	"sync"
 	"syscall"
 
-	"github.com/mschlappa/heatronic-proxy/internal/rxproxy"
 	"github.com/mschlappa/heatronic-proxy/internal/control"
+	"github.com/mschlappa/heatronic-proxy/internal/rxproxy"
 )
 
 // Der gemeinsame Schlüssel besteht aus genau 32 Binärbytes. Der Prozess
@@ -60,7 +60,7 @@ func (s source) Read(b []byte) (int, error) {
 	return n, err
 }
 
-func serve(parent context.Context, p port, rx, ctrl []net.Listener, key []byte, client string) error {
+func serve(parent context.Context, p port, rx, ctrl []net.Listener, key []byte, cfg control.Config) error {
 	ctx, cancel := context.WithCancelCause(parent)
 	defer cancel(nil)
 	src := source{ReadCloser: p}
@@ -68,7 +68,7 @@ func serve(parent context.Context, p port, rx, ctrl []net.Listener, key []byte, 
 	if len(ctrl) > 0 {
 		// Nur die Steuerung bekommt p.send. Alle Clients verwenden
 		// dasselbe Bus-Objekt, damit nie zwei Aufträge gleichzeitig laufen.
-		bus, err := control.New(key, p.send, client)
+		bus, err := control.New(key, p.send, cfg)
 		if err != nil {
 			p.Close()
 			return err

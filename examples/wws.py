@@ -31,7 +31,7 @@ def request(key, operation):
             signed = hello[:-1] + b" " + operation
             sock.sendall(operation + b" " + tag(signed) + b"\n")
             response = stream.readline(160)
-            if not re.fullmatch(rb"[A-Z_]+ [0-9a-f]{64}\n", response):
+            if not re.fullmatch(rb"[A-Z0-9_]+ [0-9a-f]{64}\n", response):
                 raise SystemExit("No valid response. Check the controller before retrying.")
             result, mac = response[:-1].split()
             if not hmac.compare_digest(mac, tag(signed + b" " + result)):
@@ -45,9 +45,21 @@ if __name__ == "__main__":
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--status", action="store_true", help="query the FW100 on the bus")
     group.add_argument("--start", action="store_true", help="request a real hot water charge")
+    group.add_argument("--clock-check", action="store_true", help="compare FW100 and host time without adjusting")
+    group.add_argument("--clock-sync", action="store_true", help="preview and confirm a single real FW100 clock adjustment")
     args = parser.parse_args()
     secret = load_key(args.key)
     op = b"STATUS" if args.status else b"PROBE"
+    if args.clock_check:
+        op = b"CLOCK_CHECK"
+    if args.clock_sync:
+        preview = request(secret, b"CLOCK_CHECK")
+        print(preview)
+        if not re.fullmatch(r"CLOCK_(SLOW|FAST)_[0-9]+S", preview):
+            raise SystemExit(0 if preview == "CLOCK_OK" else 1)
+        if input("Clock changes can shift heating schedules. Type SYNC to continue: ") != "SYNC":
+            raise SystemExit("Cancelled")
+        op = b"CLOCK_SYNC"
     if args.start:
         if input("This can start the burner and pump. Type START to continue: ") != "START":
             raise SystemExit("Cancelled")

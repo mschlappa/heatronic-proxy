@@ -18,11 +18,21 @@ import (
 	"time"
 )
 
-func New(key []byte, send func([]byte) error, client string) (*Bus, error) {
+// Config gilt für alle Steuerverbindungen. Ohne Clock bleiben beide
+// Uhraufträge gesperrt. Eine nicht synchronisierte Uhr liefert die Nullzeit.
+type Config struct {
+	Client string
+	Clock  func() time.Time
+}
+
+func New(key []byte, send func([]byte) error, cfg Config) (*Bus, error) {
 	if len(key) != 32 || send == nil {
-		return nil, errors.New("WW-Sofort benötigt 32 Schlüsselbytes und einen seriellen Sender")
+		return nil, errors.New("Steuerung benötigt 32 Schlüsselbytes und einen seriellen Sender")
 	}
-	return &Bus{client: client, key: [32]byte(key), send: send, changed: make(chan struct{}, 1), slots: make(chan struct{}, 4), delays: normalDelays}, nil
+	return &Bus{
+		client: cfg.Client, clock: cfg.Clock, key: [32]byte(key), send: send,
+		changed: make(chan struct{}, 1), slots: make(chan struct{}, 4), delays: normalDelays,
+	}, nil
 }
 
 // Serve nimmt Verbindungen an. Maximal vier dürfen gleichzeitig die
@@ -63,19 +73,6 @@ func (b *Bus) Serve(ctx context.Context, ln net.Listener) error {
 			c.Close()
 		}
 	}
-}
-
-// command verbindet jeden aktiven Auftrag mit seinem Ablauf und seiner
-// Freigabe für den konfigurierten LAN-Client. Unbekannte Aufträge bleiben
-// gesperrt. PROBE liest nur den Empfangsstatus und belegt den Bus nie.
-func (b *Bus) command(op string) (run func(context.Context, string) string, lan bool) {
-	switch op {
-	case "START":
-		return b.warmWater, true
-	case "STATUS":
-		return b.warmWater, false
-	}
-	return nil, false
 }
 
 func (b *Bus) allowed(ip, op string) bool {
@@ -142,7 +139,13 @@ func (b *Bus) handle(ctx context.Context, c net.Conn, ip string) {
 	// Erst hier ist der Auftrag geprüft. Auch die Antwort erhält einen
 	// Prüfwert, damit der Client sie genau dieser Anfrage zuordnen kann.
 	result := b.request(ctx, op)
-	log.Printf("WWS %s %s", op, result)
+	// Bestehende Auswertungen suchen im Protokoll nach „WWS START“.
+	switch op {
+	case "PROBE", "START", "STATUS":
+		log.Printf("WWS %s %s", op, result)
+	default:
+		log.Printf("FW100 %s %s", op, result)
+	}
 	if c.SetWriteDeadline(time.Now().Add(2*time.Second)) != nil {
 		return
 	}

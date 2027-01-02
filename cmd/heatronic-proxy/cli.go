@@ -15,6 +15,8 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
+
+	"github.com/mschlappa/heatronic-proxy/internal/control"
 )
 
 const local = "127.0.0.1"
@@ -22,8 +24,8 @@ const local = "127.0.0.1"
 var version = "dev"
 
 type options struct {
-	device, listen, keyFile, client string
-	demo, check                     bool
+	device, listen, keyFile, client, clockZone string
+	demo, check                                bool
 }
 
 func main() {
@@ -32,6 +34,7 @@ func main() {
 	flag.StringVar(&o.listen, "listen", local, "additional private IPv4 address on this computer for RX")
 	flag.StringVar(&o.keyFile, "wws-key", "", "opt in to experimental FW100 control with a 32-byte key file")
 	flag.StringVar(&o.client, "wws-client", "", "allow one private IPv4 control client in addition to loopback")
+	flag.StringVar(&o.clockZone, "clock-sync-zone", "", "opt in to local manual FW100 clock checks and adjustments (IANA zone, e.g. Europe/Berlin, requires -wws-key)")
 	flag.BoolVar(&o.demo, "demo", false, "serve synthetic bytes on loopback without accessing any serial device")
 	flag.BoolVar(&o.check, "check", false, "check the running local RX service once, without opening a device")
 	showVersion := flag.Bool("version", false, "print version and exit")
@@ -68,6 +71,9 @@ func (o options) validate() error {
 	if o.listen != local && !privateIPv4(o.listen) {
 		return errors.New("-listen requires 127.0.0.1 or a private IPv4 address")
 	}
+	if o.clockZone != "" && (o.keyFile == "" || o.clockZone == "Local") {
+		return errors.New("-clock-sync-zone requires -wws-key and an explicit time zone")
+	}
 	if o.client != "" && (o.keyFile == "" || o.listen == local || !privateIPv4(o.client) || o.client == o.listen) {
 		return errors.New("-wws-client requires -wws-key, a LAN listener and a separate private client IPv4 address")
 	}
@@ -80,6 +86,14 @@ func run(ctx context.Context, o options) error {
 	}
 	if o.check {
 		return checkRX(local + ":8088")
+	}
+	cfg := control.Config{Client: o.client}
+	if o.clockZone != "" {
+		zone, err := time.LoadLocation(o.clockZone)
+		if err != nil {
+			return fmt.Errorf("clock time zone: %w", err)
+		}
+		cfg.Clock = func() time.Time { return synchronizedTime(zone) }
 	}
 	var key []byte
 	if o.keyFile != "" {
@@ -113,14 +127,17 @@ func run(ctx context.Context, o options) error {
 	}
 	if o.demo {
 		log.Print("DEMO: synthetic RX on 127.0.0.1:8088, no serial device")
-		return serve(ctx, newDemo(), rx, nil, nil, "")
+		return serve(ctx, newDemo(), rx, nil, nil, control.Config{})
 	}
 	p, err := openPort(o.device, key != nil)
 	if err != nil {
 		return fmt.Errorf("Pitiny %s: %w", o.device, err)
 	}
 	log.Printf("Pitiny %s, 19200 8N1, RX %v:8088, WW-Sofort enabled=%t", o.device, hosts, key != nil)
-	return serve(ctx, p, rx, ctrl, key, o.client)
+	if cfg.Clock != nil {
+		log.Printf("FW100 manual clock control enabled on loopback, zone=%s", o.clockZone)
+	}
+	return serve(ctx, p, rx, ctrl, key, cfg)
 }
 
 // Die Demodaten enthalten absichtlich keine gültigen Heizungsbefehle.

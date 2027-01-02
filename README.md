@@ -49,6 +49,7 @@ Die [Schritt-für-Schritt-Anleitung](docs/installation.md) erklärt, wie du unte
 | Rohdaten in ein eigenes Programm einlesen | [Kurzes Python-Beispiel](examples/read.py) mit `python3 examples/read.py` |
 | Messdaten im Heimnetz bereitstellen | [Netzwerkfreigabe](docs/installation.md#heimnetz) über `-listen` |
 | Warmwasser sofort mit einem FW100 anfordern | [Experimentelle Zusatzfunktion](docs/wws.md), standardmäßig deaktiviert |
+| Uhr des FW100 prüfen oder einmalig nachstellen | [Lokaler Versuch](docs/wws.md#uhr-des-fw100), gesonderte Freigabe |
 
 **Grundeinstellung** – Nur der eigene Rechner erreicht den Proxy. Er öffnet den seriellen Anschluss nur zum Lesen. Der unverschlüsselte Empfangskanal hat keine Anmeldung mit Passwort. Gib ihn nur in einem vertrauenswürdigen Netz frei.
 
@@ -57,7 +58,7 @@ Die [Schritt-für-Schritt-Anleitung](docs/installation.md) erklärt, wie du unte
 - Bis zu neun Leser schicken beim Verbinden die zwei ASCII-Zeichen `RX` ohne Zeilenumbruch. Der Proxy antwortet mit genau einer Ziffer von `1` bis `9`. Das nächste Byte gehört bereits zum Datenstrom.
 - Der Proxy bündelt kleine Datenstücke für bis zu 50 ms im RAM. Die Reihenfolge bleibt erhalten. TCP-Blöcke können mehrere Nachrichten oder nur einen Teil einer Nachricht enthalten.
 - Der Proxy schreibt kein Heizungsarchiv. Neue Leser sehen nur neue Daten. Bei einer Unterbrechung können Daten fehlen. Ein zu langsamer Leser wird getrennt, sobald seine Warteschlange voll ist.
-- Das optionale WW-Sofort-Modul wertet Antworten schon vor der Bündelung aus. Es gibt keinen freien Schreibzugriff auf den Bus.
+- Die optionale Steuerung wertet Antworten schon vor der Bündelung aus. Es gibt keinen freien Schreibzugriff auf den Bus.
 
 ## Selbst bauen
 

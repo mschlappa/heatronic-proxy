@@ -37,10 +37,12 @@ var normalDelays = delays{
 
 type Bus struct {
 	client           string // Optionaler entfernter Steuerclient. Leer bedeutet nur lokal.
+	clock            func() time.Time
 	key              [32]byte
 	send             func([]byte) error
 	slots            chan struct{}
 	delays           delays
+	current          string     // Nur der Inhaber von busy darf senden und dieses Feld verwenden.
 	busy             sync.Mutex // Sperrt den Bus für die Dauer eines Auftrags.
 	mu               sync.Mutex
 	lastRX, lastList time.Time
@@ -139,9 +141,7 @@ func (b *Bus) wait(ctx context.Context, d time.Duration, match func([]byte) bool
 // Die Freigabe am letzten Schritt vor der seriellen Schnittstelle bleibt
 // unabhängig vom Netzwerkprotokoll. Kein Client liefert Telegrammbytes.
 func (b *Bus) write(ctx context.Context, pkt string) string {
-	switch pkt {
-	case askType, askMode, askAddress, readMode, charge:
-	default:
+	if !b.packetAllowed(pkt) {
 		return "INVALID_PACKET"
 	}
 	if ctx.Err() != nil || !b.Ready() {
@@ -181,7 +181,8 @@ func (b *Bus) request(parent context.Context, op string) string {
 	if !b.busy.TryLock() {
 		return "BUSY"
 	}
-	defer b.busy.Unlock()
+	b.current = op
+	defer func() { b.current = ""; b.busy.Unlock() }()
 	// Clients sollten mindestens 35 Sekunden auf die Antwort warten.
 	ctx, cancel := context.WithTimeout(parent, 32*time.Second)
 	defer cancel()

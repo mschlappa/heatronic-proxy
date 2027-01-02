@@ -19,7 +19,7 @@ After publishing a release, update `version` and `sums_hash` together in [downlo
 - [Command line](../cmd/heatronic-proxy/cli.go) selects local reception, LAN access or a hardware-free demo.
 - [Serial device](../cmd/heatronic-proxy/serial_linux.go) uses 19200 baud, 8N1 with an exclusive port lock.
 - [Data distribution](../internal/rxproxy/proxy.go) starts a 50 ms window on the first read. A full buffer or new reader may flush it earlier. Each reader has its own queue. On overflow the proxy disconnects only that reader.
-- [Control server](../internal/control/server.go) authenticates the fixed operations. [Bus logic](../internal/control/bus.go) performs the FW100 checks before sending any charge request.
+- [Control server](../internal/control/server.go) authenticates the fixed operations. [Bus logic](../internal/control/bus.go) reserves a single transaction, bounds responses and timeouts, and checks the Pitiny before each active operation.
 - [Simulated controller](../internal/control/bus_test.go) covers timeouts, delayed confirmations, retries and blocked states.
 
 ## Control protocol
@@ -35,6 +35,14 @@ server → client    <result> <response tag>
 Let `C` be the full first line without LF. Compute the request tag as lowercase hexadecimal HMAC-SHA256 with the 32-byte key over `C + " " + operation`. Append `" " + result` to that input for the response tag. Verify the response before using it. The [example client](../examples/wws.py) implements this exchange.
 
 `PROBE` is passive. `STATUS` sends a mode query and is local only. `START` requests a charge when the controller permits it. Allow 40 seconds for the reply. A missing reply leaves the result unknown. The protocol has no raw transmit operation.
+
+## Adding an operation
+
+Keep the wire greeting and existing responses stable. Add the operation and its exact allowed packets to [commands.go](../internal/control/commands.go). Put its preconditions, encoding and confirmation in a separate file alongside [wws.go](../internal/control/wws.go) and [clock.go](../internal/control/clock.go). Reuse the same bus and `exchange`. Keep retries specific to the operation. Test exact transmitted bytes, access restrictions, failures and concurrency with the other operations. No handler accepts raw bytes from a client.
+
+The opt-in [clock operations](wws.en.md#fw100-clock) take no arguments. The proxy uses its own time. Results may include digits, for example `CLOCK_SLOW_180S`. The current single-token protocol deliberately has no mechanism to supply an arbitrary value. A future parameterized operation needs a defined representation with validation and authentication of the complete request.
+
+For Junkers type `0x06`, compare [Norbert's HT3 implementation](https://github.com/norberts1/hometop_HT3/blob/cf0073effe67d0381f19fc6106b17a5323d55dcb/HT3/sw/lib/ht_yanetcom.py#L306-L390) and [EMS-ESP32](https://github.com/emsesp/EMS-ESP32/blob/bbf112525b8f50a0efd6085294b6ea4fab03730d/src/devices/thermostat.cpp#L3419-L3426). Both use weekdays 1 through 7 starting Monday and send a zero final byte for Junkers. The simulated [clock tests](../internal/control/clock_test.go) cover the wire format, a leap day, summer time, time changes, ambiguous replies and missing acknowledgements.
 
 ## Contributing
 

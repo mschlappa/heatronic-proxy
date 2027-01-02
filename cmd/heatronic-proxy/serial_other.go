@@ -2,8 +2,13 @@
 
 package main
 
-import "errors"
+import (
+	"errors"
+	"time"
+)
 
 func openPort(string, bool) (port, error) {
 	return nil, errors.New("der Pitiny-UART benötigt Linux")
 }
+
+func synchronizedTime(*time.Location) time.Time { return time.Time{} }
