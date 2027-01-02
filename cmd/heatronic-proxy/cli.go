@@ -19,7 +19,11 @@ import (
 	"github.com/mschlappa/heatronic-proxy/internal/control"
 )
 
-const local = "127.0.0.1"
+const (
+	local       = "127.0.0.1"
+	rxPort      = "8088"
+	controlPort = "8089"
+)
 
 var version = "dev"
 
@@ -89,7 +93,7 @@ func run(ctx context.Context, o options) error {
 		return err
 	}
 	if o.check {
-		return checkRX(local + ":8088")
+		return checkRX(local + ":" + rxPort)
 	}
 	cfg := control.Config{Client: o.client, AutoClock: o.autoClock}
 	if o.clockZone != "" {
@@ -113,20 +117,22 @@ func run(ctx context.Context, o options) error {
 		hosts = append(hosts, o.listen)
 	}
 	var rx, ctrl []net.Listener
+	var controlHosts []string
 	for _, host := range hosts {
-		r, err := net.Listen("tcp4", net.JoinHostPort(host, "8088"))
+		r, err := net.Listen("tcp4", net.JoinHostPort(host, rxPort))
 		if err != nil {
 			return err
 		}
 		defer r.Close()
 		rx = append(rx, r)
 		if key != nil && (host == local || o.client != "") {
-			c, err := net.Listen("tcp4", net.JoinHostPort(host, "8089"))
+			c, err := net.Listen("tcp4", net.JoinHostPort(host, controlPort))
 			if err != nil {
 				return err
 			}
 			defer c.Close()
 			ctrl = append(ctrl, c)
+			controlHosts = append(controlHosts, host)
 		}
 	}
 	if o.demo {
@@ -137,11 +143,28 @@ func run(ctx context.Context, o options) error {
 	if err != nil {
 		return fmt.Errorf("Pitiny %s: %w", o.device, err)
 	}
-	log.Printf("Pitiny %s, 19200 8N1, RX %v:8088, WW-Sofort enabled=%t", o.device, hosts, key != nil)
-	if cfg.Clock != nil {
-		log.Printf("FW100 manual clock control enabled on loopback, zone=%s, automatic=%t", o.clockZone, o.autoClock)
-	}
+	o.logStartup(log.Default(), hosts, controlHosts)
 	return serve(ctx, p, rx, ctrl, key, cfg)
+}
+
+// Der Empfang kann im LAN erreichbar sein, während die Steuerung lokal bleibt.
+// Deshalb zeigen wir für beide Ports die jeweils geöffneten Adressen an.
+func (o options) logStartup(l *log.Logger, rx, ctrl []string) {
+	l.Printf("Heatronic Proxy %s", version)
+	l.Printf("Pitiny %s, 19200 8N1", o.device)
+	l.Printf("RX      %v:%s", rx, rxPort)
+	if len(ctrl) == 0 {
+		l.Print("Control disabled")
+		return
+	}
+	l.Printf("Control %v:%s", ctrl, controlPort)
+	if o.client != "" {
+		l.Printf("Control LAN client=%s", o.client)
+	}
+	l.Print("FW100 WW-Sofort enabled=true")
+	if o.clockZone != "" {
+		l.Printf("FW100 clock zone=%s, automatic=%t", o.clockZone, o.autoClock)
+	}
 }
 
 // Die Demodaten enthalten absichtlich keine gültigen Heizungsbefehle.

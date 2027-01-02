@@ -26,7 +26,7 @@ If any output file or the `heatronic-proxy` directory already exists, the script
 
 ### Manual download
 
-You can also download the [archive and SHA256SUMS](https://github.com/mschlappa/heatronic-proxy/releases/tag/v0.3.1) yourself. Choose the row for your operating system and the output of `uname -m`.
+You can also download the [archive and SHA256SUMS](https://github.com/mschlappa/heatronic-proxy/releases/tag/v0.3.2) yourself. Choose the row for your operating system and the output of `uname -m`.
 
 | `uname -m` | Package | Typical system |
 | --- | --- | --- |
@@ -90,6 +90,8 @@ sudo systemctl status heatronic-proxy --no-pager
 ```
 
 Use `sudo journalctl -u heatronic-proxy -n 25 --no-pager` to see recent messages. The operating system manages the logs.
+
+At startup the proxy logs its version, serial device and listening addresses for reception (`RX`, port 8088) and control (`Control`, port 8089). A receive-only setup logs `Control disabled`. `Control LAN client` identifies the permitted host. `FW100 WW-Sofort enabled=true` means the feature is available. Startup does not request hot water. Redact private IP addresses before sharing logs.
 
 ## Network
 

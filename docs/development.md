@@ -8,7 +8,7 @@ The binary uses the Go standard library. The source targets Go 1.24 or newer. Te
 go vet ./...
 go test -race -count=1 ./...
 python3 -B -m unittest discover -s examples
-python3 scripts/release.py v0.3.1
+python3 scripts/release.py v0.3.2
 ```
 
 The race detector requires a supported platform and C toolchain. The release script uses Python 3 and Go. It builds Linux packages for ARMv6, ARMv7, ARM64 and AMD64 and macOS demo packages for Apple silicon and Intel. It writes allowlisted files and checksums to `dist/`. Archive metadata excludes local usernames and timestamps. Each archive includes `LICENSE`, `GO-LICENSE` from the build toolchain and [THIRD-PARTY-NOTICES.txt](../THIRD-PARTY-NOTICES.txt) for additional Go runtime notices. When changing the Go version or adding a target, check the runtime source headers against that file before publishing.

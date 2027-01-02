@@ -26,7 +26,7 @@ Falls eine Zieldatei oder der Ordner `heatronic-proxy` bereits existiert, bricht
 
 ### Manueller Download
 
-Du kannst auch [das passende Paket und SHA256SUMS](https://github.com/mschlappa/heatronic-proxy/releases/tag/v0.3.1) selbst herunterladen. Wähle die Zeile für dein Betriebssystem und die Ausgabe von `uname -m`.
+Du kannst auch [das passende Paket und SHA256SUMS](https://github.com/mschlappa/heatronic-proxy/releases/tag/v0.3.2) selbst herunterladen. Wähle die Zeile für dein Betriebssystem und die Ausgabe von `uname -m`.
 
 | Ausgabe von `uname -m` | Paket | Typischer Einsatz |
 | --- | --- | --- |
@@ -90,6 +90,8 @@ sudo systemctl status heatronic-proxy --no-pager
 ```
 
 Für die letzten Meldungen genügt `sudo journalctl -u heatronic-proxy -n 25 --no-pager`. Das Betriebssystem verwaltet die Protokolle.
+
+Beim Start zeigt der Proxy die Version, den seriellen Anschluss und die Adressen für Empfang (`RX`, Port 8088) und Steuerung (`Control`, Port 8089). Bei reinem Empfang steht dort `Control disabled`. `Control LAN client` nennt den zugelassenen Rechner. `FW100 WW-Sofort enabled=true` bedeutet, dass die Funktion freigegeben ist. Es wird dabei kein Warmwasser angefordert. Entferne vor dem Veröffentlichen von Protokollen die privaten IP-Adressen.
 
 ## Heimnetz
 

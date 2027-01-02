@@ -2,9 +2,40 @@ package main
 
 import (
 	"io"
+	"log"
 	"net"
+	"strings"
 	"testing"
 )
+
+func TestStartupLog(t *testing.T) {
+	hosts := []string{local, "10.0.0.1"}
+	header := "Heatronic Proxy " + version + "\nPitiny /dev/ttyAMA0, 19200 8N1\n" +
+		"RX      [127.0.0.1 10.0.0.1]:8088\n"
+	for _, tc := range []struct {
+		name         string
+		ctrl         []string
+		client, zone string
+		auto         bool
+		want         string
+	}{
+		{"receive only", nil, "", "", false, "Control disabled\n"},
+		{"local control", hosts[:1], "", "", false,
+			"Control [127.0.0.1]:8089\nFW100 WW-Sofort enabled=true\n"},
+		{"manual clock", hosts[:1], "", "UTC", false,
+			"Control [127.0.0.1]:8089\nFW100 WW-Sofort enabled=true\nFW100 clock zone=UTC, automatic=false\n"},
+		{"LAN and clock", hosts, "10.0.0.2", "Europe/Berlin", true,
+			"Control [127.0.0.1 10.0.0.1]:8089\nControl LAN client=10.0.0.2\n" +
+				"FW100 WW-Sofort enabled=true\nFW100 clock zone=Europe/Berlin, automatic=true\n"},
+	} {
+		var out strings.Builder
+		o := options{device: "/dev/ttyAMA0", client: tc.client, clockZone: tc.zone, autoClock: tc.auto}
+		o.logStartup(log.New(&out, "", 0), hosts, tc.ctrl)
+		if got, want := out.String(), header+tc.want; got != want {
+			t.Errorf("%s: got %q, want %q", tc.name, got, want)
+		}
+	}
+}
 
 func TestOptions(t *testing.T) {
 	const lan = "10.0.0.1"
